@@ -45,6 +45,22 @@ export const Geo = {
 export const midX = (r: Rect) => r.x + r.w / 2
 export const midY = (r: Rect) => r.y + r.h / 2
 
+/** 键盘画成近大远小:靠猫的那一排(上沿)比靠我们的一排窄 */
+const FAR_ROW_SCALE = 0.9
+
+/** 某个高度上键盘横向缩了多少 */
+export function rowScale(y: number): number {
+  const kb = Geo.keyboard
+  const t = Math.min(1, Math.max(0, (y - kb.y) / kb.h))
+  return FAR_ROW_SCALE + (1 - FAR_ROW_SCALE) * t
+}
+
+/** 键盘平面上的一点画到屏幕上的 x(爪子要按的位置、键帽飘起来的位置都得过这一道) */
+export function projectX(x: number, y: number): number {
+  const cx = midX(Geo.keyboard)
+  return cx + (x - cx) * rowScale(y)
+}
+
 export type Platform = 'macos' | 'windows' | 'linux'
 
 export interface KeyCell {

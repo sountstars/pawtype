@@ -1,5 +1,5 @@
 import { breedAt, BREEDS, Hat, type Breed } from './breeds'
-import { Geo, keyLabel, midX, midY, rectForKey, type Platform, type Point, type Rect } from './geo'
+import { Geo, keyLabel, midX, midY, projectX, rectForKey, type Platform, type Point, type Rect } from './geo'
 
 export interface Keycap {
   text: string
@@ -151,17 +151,18 @@ export class CatModel {
       return
     }
     const rect = rectForKey(key)
+    const x = projectX(midX(rect), midY(rect))
     // 左爪在按鼠标时,所有键都交给右爪
     const useLeft = now >= this.mouseActiveUntil && midX(rect) < midX(Geo.keyboard)
     const rest = useLeft ? Geo.leftRest : Geo.rightRest
     const target = {
-      x: Math.min(Math.max(midX(rect), rest.x - Geo.pawReach), rest.x + Geo.pawReach),
+      x: Math.min(Math.max(x, rest.x - Geo.pawReach), rest.x + Geo.pawReach),
       y: midY(rect) - 9,
     }
     this.press(useLeft, target, now)
     this.pressedKey = rect
     this.pressedKeyUntil = now + PRESS_MS
-    this.addKeycap(keyLabel(key, this.platform), { x: midX(rect), y: rect.y }, now)
+    this.addKeycap(keyLabel(key, this.platform), { x, y: rect.y }, now)
   }
 
   /** 不落到具体键位的轻拍:隐私模式下的打字、手柄按键。label 为 null 时不飘字 */
