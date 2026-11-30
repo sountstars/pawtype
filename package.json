@@ -1,0 +1,24 @@
+{
+  "name": "pawtype",
+  "private": true,
+  "version": "1.0.0",
+  "description": "猫猫打字员:你敲键盘,它也敲键盘。macOS / Windows 键鼠同步桌宠",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "~2.11.1",
+    "@tauri-apps/plugin-autostart": "~2.5.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "~2.11.1",
+    "typescript": "~5.9.0",
+    "vite": "^7.0.0",
+    "@types/node": "^22.0.0"
+  }
+}

@@ -1,0 +1,192 @@
+<div align="center">
+
+<img src="app-icon.png" width="128" alt="PawType 图标" />
+
+# PawType 猫猫打字员
+
+**你敲键盘,它也敲键盘。**
+
+住在桌面角落的键鼠同步桌宠 · macOS / Windows · 6 只猫轮流陪你上班
+
+[下载](../../releases/latest) · [功能](#功能) · [安装](#下载安装) · [常见问题](#常见问题) · [English](README.en.md)
+
+<img src="docs/images/cat-0.png" width="300" alt="暹罗猫在敲键盘" />
+<img src="docs/images/shift-standoff.png" width="300" alt="换班时两只猫顶额头对峙" />
+
+</div>
+
+---
+
+## 功能
+
+### 🐾 键鼠同步
+- **敲键盘**:猫爪落到迷你键盘上对应的键帽,那颗键会亮,按过的键名从键帽上方飘起来
+- **动鼠标**:猫侧身伸爪握住小鼠标,跟着你的光标一起挪;眼睛一直盯着光标
+- **点鼠标**:左键 / 右键 / 中键都有反应和声音
+- **手柄**:插上 Xbox / PS / Switch Pro 手柄,按键猫也会拍,键名飘出来
+- **键帽刻字**:迷你键盘上印着字母;在 Windows 上修饰键显示 Ctrl / Win / Alt,在 mac 上显示 ⌃ ⌥ ⌘
+
+### 🐱 猫猫换班
+<img src="docs/images/breeds.png" width="720" alt="6 只猫" />
+
+- 6 只猫可选:**暹罗猫、黑猫、黄粽子(橘白虎斑)、橘猫、奶牛猫、蓝猫**
+- 换班时新猫从左边跳进来,两只猫**顶着额头炸毛对峙 3 秒**(带哈气配音 💢),旧猫退场、新猫坐回键盘前
+- 双击桌上的猫、菜单「猫猫换班」、设置里点头像都能换;也可以每 15 / 30 / 60 分钟自动换班
+- 交换动画、对峙配音都能单独关掉(关掉动画就直接换)
+
+| 进场 | 对峙 | 退场 |
+| :-: | :-: | :-: |
+| <img src="docs/images/shift-enter.png" width="240" /> | <img src="docs/images/shift-standoff.png" width="240" /> | <img src="docs/images/shift-exit.png" width="240" /> |
+
+### 🎩 装扮
+<img src="docs/images/hats.png" width="720" alt="帽子装扮" />
+
+毛线帽、小皇冠、蝴蝶结、耳机、墨镜,每只猫都能戴。
+
+### 🔊 音效(全部程序合成,不含任何录音素材)
+- 键盘音色:**MX Clear 段落轴**、**MX Blue 青轴**、**红轴(线性,安静)**
+- 鼠标音色:**清脆点击**、**游戏鼠标(厚重)**
+- 键盘、鼠标各自独立开关和音量,设置里能试听;长按只响一次
+
+### 🔒 隐私与专注
+| 隐私模式 | 暂停同步 |
+| :-: | :-: |
+| <img src="docs/images/privacy.png" width="260" /> | <img src="docs/images/paused.png" width="260" /> |
+| 共享屏幕时打开:只用双爪轻拍,**不显示键名、不亮具体键位、不出声** | 猫闭眼打瞌睡,不理键鼠 |
+
+- **全屏自动躲起来**:浏览器、播放器、Keynote / PowerPoint / WPS、会议软件全屏时,猫自动收起并静音,退出全屏后回来
+- **鼠标穿透**:点击直接穿过猫(本次运行有效,重启自动恢复,不会找不回猫)
+- **今日敲击数**:菜单里能看,也可以显示在键盘下方,每天零点清零
+
+### 其他
+- 大小 40%–140% 可调;拖到哪记到哪(拔了外接屏会自动回到主屏)
+- 菜单栏(mac)/ 托盘(Windows)猫头菜单,右键点猫也能打开同一个菜单
+- 开机自启;再次打开程序不会多出一只猫,而是打开设置窗口
+- 浅色 / 深色模式的设置窗口
+
+---
+
+## 下载安装
+
+到 [Releases](../../releases/latest) 下载:
+
+| 系统 | 下载 | 支持 |
+| --- | --- | --- |
+| macOS | `PawType_x.y.z_universal.dmg` | macOS 11 Big Sur 及以上(含 12 / 13 / 14 / 15 / 26),**Apple 芯片和 Intel 通用** |
+| Windows(大多数电脑) | `PawType_x.y.z_x64-setup.exe` 或 `.msi` | Windows 10(1809+)/ Windows 11,64 位 |
+| Windows on ARM | `PawType_x.y.z_arm64-setup.exe` | 骁龙 X 等 ARM 笔记本 |
+
+### macOS
+
+1. 打开 dmg,把 **PawType** 拖进「应用程序」
+2. 第一次打开:因为没有付费的 Apple 开发者签名,系统会拦一下。
+   - **macOS 15 及以上**:先双击打开一次 → 弹窗点「完成」→ 打开「系统设置 → 隐私与安全性」,拉到底点「仍要打开」
+   - **macOS 14 及以下**:在「应用程序」里**右键 PawType → 打开 → 打开**
+   - 也可以在终端执行一次:`xattr -cr /Applications/PawType.app`
+3. 授权键盘监听:猫会提示你,到 **系统设置 → 隐私与安全性 → 辅助功能**,打开 **PawType**。授权后**不用重启**,猫自己就能听到了
+4. 猫出现在屏幕右下角,菜单栏多一个猫头图标
+
+> 只授权了一半?不授权「辅助功能」时猫只跟鼠标,不跟键盘。
+
+### Windows
+
+1. 运行 `PawType_x.y.z_x64-setup.exe`(装到当前用户,不需要管理员)
+2. 如果出现「Windows 已保护你的电脑」:点 **更多信息 → 仍要运行**(同样是因为没有付费的代码签名证书)
+3. 少数没有 WebView2 的 Windows 10 会自动装上(安装包里自带安装器)
+4. 猫出现在屏幕右下角,任务栏右下角托盘里多一个猫头图标。Windows 不需要额外授权
+
+---
+
+## 使用
+
+| 操作 | 效果 |
+| --- | --- |
+| 按住猫拖动 | 挪位置(会记住) |
+| 双击猫 | 换班 |
+| 右键猫 / 点菜单栏(托盘)猫头 | 打开菜单:换班、选猫、帽子、暂停、隐私模式、音效、穿透、设置、退出 |
+| 菜单 →「设置…」 | 外观 / 键鼠同步 / 通用 / 关于 四页设置 |
+
+---
+
+## 隐私说明
+
+- 只读取「哪个键、哪个鼠标键被按下」和光标位置,用来驱动动画和音效
+- **不读取**输入法文字和剪贴板,**不保存**按键历史,**不联网**,**不上传**任何内容
+- 存在本机的只有:设置、窗口位置、今日敲击总数(一个数字)
+- 全屏检测只看前台窗口的大小和程序名,不读窗口内容
+- 代码完全开源,欢迎审查:按键处理在 [`src-tauri/src/input.rs`](src-tauri/src/input.rs)
+
+---
+
+## 从源码构建
+
+需要:[Node.js 20+](https://nodejs.org/)、[Rust 1.87+](https://rustup.rs/),以及各平台的 [Tauri 依赖](https://v2.tauri.app/start/prerequisites/)(mac 装 Xcode Command Line Tools;Windows 装 Visual Studio C++ 生成工具)。
+
+```bash
+npm install
+npm run tauri dev                                          # 开发调试
+npm run tauri build                                        # 打当前平台的安装包
+npm run tauri build -- --target universal-apple-darwin     # mac 通用包(需 rustup target add x86_64-apple-darwin aarch64-apple-darwin)
+```
+
+产物在 `src-tauri/target/**/release/bundle/` 下。
+
+### 发布新版本
+
+1. 改版本号:`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` 三处保持一致
+2. 打 tag 并推送:
+   ```bash
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+3. GitHub Actions 会自动构建 macOS 通用包、Windows x64、Windows ARM64,生成一个**草稿 Release**;到 Releases 页检查后点 **Publish**
+
+### 项目结构
+
+```
+├── index.html / settings.html     两个窗口:桌上的猫、设置
+├── src/
+│   ├── scene.ts                   画猫、键盘、鼠标、换班动画(Canvas 2D,全部程序绘制)
+│   ├── model.ts                   猫的状态:按键、鼠标、眨眼、换班、气泡
+│   ├── breeds.ts                  6 只猫的配色、帽子
+│   ├── geo.ts                     场景坐标、迷你键盘布局、键名
+│   ├── settings.ts                设置的读写和默认值
+│   ├── pet/main.ts                猫窗口:收键鼠事件、菜单 / 托盘、换班、全屏躲藏
+│   └── settings/                  设置窗口
+├── src-tauri/src/
+│   ├── input.rs                   全局键鼠 + 手柄监听(轮询,不读输入内容)
+│   ├── sound.rs                   键鼠音效 / 哈气声的实时合成与播放
+│   └── system.rs                  授权检查、全屏检测(mac / Windows 各一套)
+└── .github/workflows/             CI 检查、打 tag 自动发版
+```
+
+技术栈:[Tauri 2](https://v2.tauri.app/)(Rust + 系统 WebView)、TypeScript、Canvas 2D;键鼠监听 [device_query](https://crates.io/crates/device_query),手柄 [gilrs](https://crates.io/crates/gilrs),音频 [rodio](https://crates.io/crates/rodio)。mac 安装包约 4MB。
+
+---
+
+## 常见问题
+
+**猫不跟键盘动?**
+mac 上检查「系统设置 → 隐私与安全性 → 辅助功能」里 PawType 是否打开。如果重装 / 升级过,先把旧的 PawType 条目用「−」删掉再重新添加。
+
+**没有声音?**
+设置 → 键鼠同步里看音效开关和音量;隐私模式、暂停同步、全屏躲藏时会自动静音。
+
+**猫找不到了?**
+点菜单栏 / 托盘的猫头。如果开了全屏躲藏,退出全屏它就回来;再打开一次 PawType 会弹出设置窗口。
+
+**会拖慢电脑吗?**
+没有动静时画面停帧;键鼠轮询只在一个后台线程里,开销很小。
+
+**能加新猫吗?**
+在 `src/breeds.ts` 里加一组配色即可,欢迎 PR。
+
+---
+
+## 致谢
+
+灵感来自 [Clack Clack](https://github.com/Chingyim/Clack-Clack)(创意源于抖音博主「米粒」)、[BongoCat](https://github.com/ayangweb/BongoCat) 和 Steam 上的 Bongo Cat。本项目的猫、键盘和音效均为独立实现,由代码绘制 / 合成,不包含上述项目的任何素材。
+
+## 许可
+
+[MIT](LICENSE)

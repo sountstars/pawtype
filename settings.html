@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PawType 设置</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/settings/settings.css" />
+  </head>
+  <body>
+    <nav class="tabs">
+      <button class="active" data-page="appearance">🐾 外观</button>
+      <button data-page="sync">⌨️ 键鼠同步</button>
+      <button data-page="general">⚙️ 通用</button>
+      <button data-page="about">ℹ️ 关于</button>
+    </nav>
+
+    <main>
+      <section class="page" id="appearance">
+        <h2>谁来上班</h2>
+        <div class="breeds" id="breeds"></div>
+        <div class="row">
+          <button id="shift-now" type="button">随机换一只</button>
+          <span class="hint">也可以双击桌上的猫</span>
+        </div>
+
+        <h2>换班</h2>
+        <label class="row"><span>交换动画(新猫进场,顶额头对峙 3 秒)</span><input type="checkbox" id="shift-animation" /></label>
+        <label class="row"><span>对峙配音</span><input type="checkbox" id="standoff-voice" /></label>
+        <label class="row"><span>自动换班</span><select id="auto-shift"></select></label>
+
+        <h2>装扮与大小</h2>
+        <label class="row"><span>帽子</span><select id="hat"></select></label>
+        <label class="row"><span>大小</span><input type="range" id="scale" step="0.05" /><output id="scale-value"></output></label>
+      </section>
+
+      <section class="page" id="sync" hidden>
+        <h2>同步</h2>
+        <label class="row"><span>暂停同步(猫打瞌睡)</span><input type="checkbox" id="paused" /></label>
+        <label class="row"><span>隐私模式</span><input type="checkbox" id="privacy" /></label>
+        <p class="hint">共享屏幕时打开:猫只用双爪轻拍,不显示键名、不亮具体键位,也不出声。</p>
+        <label class="row"><span>键帽刻字</span><input type="checkbox" id="legends" /></label>
+        <label class="row"><span>键盘下方显示今日敲击数</span><input type="checkbox" id="counter" /></label>
+        <label class="row"><span>手柄同步(按手柄键猫也拍)</span><input type="checkbox" id="gamepad" /></label>
+
+        <h2>键盘音效</h2>
+        <label class="row"><span>开启</span><input type="checkbox" id="key-sound" /></label>
+        <label class="row"><span>音色</span><select id="key-timbre"></select></label>
+        <div class="row">
+          <span>音量</span><input type="range" id="key-volume" min="0" max="1" step="0.05" /><output id="key-volume-value"></output>
+          <button id="preview-key" type="button">试听</button>
+        </div>
+
+        <h2>鼠标音效</h2>
+        <label class="row"><span>开启(左键 / 右键 / 中键)</span><input type="checkbox" id="mouse-sound" /></label>
+        <label class="row"><span>音色</span><select id="mouse-timbre"></select></label>
+        <div class="row">
+          <span>音量</span><input type="range" id="mouse-volume" min="0" max="1" step="0.05" /><output id="mouse-volume-value"></output>
+          <button id="preview-mouse" type="button">试听</button>
+        </div>
+      </section>
+
+      <section class="page" id="general" hidden>
+        <h2>通用</h2>
+        <label class="row"><span>开机自启</span><input type="checkbox" id="autostart" /></label>
+        <label class="row"><span>看视频 / 演示全屏时自动躲起来并静音</span><input type="checkbox" id="hide-fullscreen" /></label>
+        <p class="hint">浏览器、播放器、Keynote / PowerPoint / WPS、会议软件全屏时生效,退出全屏后回来。</p>
+        <label class="row"><span>鼠标穿透(本次运行有效)</span><input type="checkbox" id="click-through" /></label>
+        <p class="hint">打开后点击会穿过猫;要拖动它请先关掉。重启后自动恢复。</p>
+
+        <div id="permission">
+          <h2>权限(macOS)</h2>
+          <div class="row"><span id="permission-state"></span><button id="permission-open" type="button">去授权</button></div>
+          <p class="hint">在 系统设置 → 隐私与安全性 → 辅助功能 里打开「PawType」。授权后不用重启。</p>
+        </div>
+      </section>
+
+      <section class="page" id="about" hidden>
+        <div class="about">
+          <canvas id="about-cat" width="180" height="168"></canvas>
+          <div>
+            <h1>PawType 猫猫打字员</h1>
+            <p>你敲键盘,它也敲键盘。</p>
+            <p>今日已敲 <b id="today">0</b> 下</p>
+          </div>
+        </div>
+        <h2>隐私说明</h2>
+        <p>只用本机的键鼠事件驱动动画和音效:不读取输入法文字和剪贴板,不保存按键历史,不联网,不上传任何内容。</p>
+        <p class="hint">唯一会存下来的是今日敲击总数(一个数字)、窗口位置和你的设置。</p>
+        <h2>灵感</h2>
+        <p class="hint">Clack Clack(灵感来自 @米粒)、BongoCat、Steam 版 Bongo Cat。猫和音效全部由程序绘制 / 合成,不含第三方素材。</p>
+      </section>
+    </main>
+    <script type="module" src="/src/settings/main.ts"></script>
+  </body>
+</html>

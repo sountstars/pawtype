@@ -1,0 +1,3 @@
+# 依赖解析时挑和 Cargo.toml 里 rust-version 兼容的版本,老一点的 Rust 也能编
+[resolver]
+incompatible-rust-versions = "fallback"
