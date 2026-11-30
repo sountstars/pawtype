@@ -12,6 +12,8 @@ interface Pose {
   dy: number
   /** 整体缩放 */
   scale: number
+  /** 整只猫绕屁股底下歪多少(弧度,负数往左):伸爪去够鼠标时身子跟着探过去 */
+  lean: number
   /** 压扁程度:>0 矮胖,<0 瘦高(起跳、落地时弹一下) */
   squash: number
   /** 眼睛睁开多少:0 闭上,1 全睁 */
@@ -52,7 +54,7 @@ type Actor =
   | { kind: 'side'; breed: Breed; pose: SidePose }
 
 const pose = (over: Partial<Pose> = {}): Pose => ({
-  dx: 0, dy: 0, scale: 1, squash: 0, eyeOpen: 1,
+  dx: 0, dy: 0, scale: 1, lean: 0, squash: 0, eyeOpen: 1,
   look: { x: 0, y: 0 }, leftPaw: Geo.leftRest, rightPaw: Geo.rightRest, leftShoulder: Geo.leftShoulder,
   headTilt: 0, headDy: 0, breathe: 0, mouth: 0, tongue: false, ear: 0,
   ...over,
@@ -181,13 +183,13 @@ const HEAD: [Point, Seg[]] = [
     { c1: { x: 55, y: 104 }, c2: { x: 30, y: 119 }, p: { x: 0, y: 119 } },
   ],
 ]
-/** 蛋形的坐姿:圆肩膀接着脑袋,往下是圆滚滚的屁股 */
+/** 豆子形的坐姿:脑袋坐进身子里,圆肩膀,往下鼓成圆滚滚的屁股 */
 const BODY: [Point, Seg[]] = [
-  { x: 0, y: 100 },
+  { x: 0, y: 118 },
   [
-    { c1: { x: 24, y: 100 }, c2: { x: 40, y: 108 }, p: { x: 46, y: 128 } },
-    { c1: { x: 54, y: 150 }, c2: { x: 74, y: 186 }, p: { x: 75, y: 226 } },
-    { c1: { x: 76, y: 252 }, c2: { x: 64, y: 267 }, p: { x: 42, y: 267 } },
+    { c1: { x: 26, y: 118 }, c2: { x: 44, y: 132 }, p: { x: 50, y: 156 } },
+    { c1: { x: 58, y: 184 }, c2: { x: 72, y: 204 }, p: { x: 72, y: 232 } },
+    { c1: { x: 72, y: 256 }, c2: { x: 60, y: 267 }, p: { x: 40, y: 267 } },
     { p: { x: 0, y: 267 } },
   ],
 ]
@@ -221,7 +223,7 @@ export function drawScene(ctx: Ctx, model: CatModel, now: number) {
 
 /** 只画一只猫的头和上半身(设置页的品种头像用) */
 export function drawPortrait(ctx: Ctx, breed: Breed, hat: Hat, width: number, height: number) {
-  const crop = { x: 80, y: 0, w: 140, h: 152 }
+  const crop = { x: 80, y: 36, w: 140, h: 156 }
   const s = Math.min(width / crop.w, height / crop.h)
   ctx.save()
   ctx.clearRect(0, 0, width, height)
@@ -237,6 +239,7 @@ function withPose(ctx: Ctx, p: Pose, draw: () => void) {
   ctx.save()
   ctx.translate(p.dx, p.dy)
   ctx.translate(Geo.pivot.x, Geo.pivot.y)
+  ctx.rotate(p.lean)
   ctx.scale(p.scale * (1 + 0.07 * p.squash), p.scale * (1 - 0.09 * p.squash))
   ctx.translate(-Geo.pivot.x, -Geo.pivot.y)
   draw()
@@ -259,12 +262,15 @@ function drawShadow(ctx: Ctx) {
 }
 
 /** 对峙时两只猫鼻尖碰鼻尖的位置 */
-const NOSE_NEW = 147
-const NOSE_OLD = 153
+const STANDOFF_X = 160
+const NOSE_NEW = STANDOFF_X - 3
+const NOSE_OLD = STANDOFF_X + 3
+/** 侧身猫比正面坐着的猫画大一点,两只对峙时正好撑满画面 */
+const SIDE_SCALE = 1.06
 /** 侧身猫从鼻尖到尾巴的长度:转身时鼻尖要挪这么远,身子才留在原地 */
-const SIDE_LENGTH = 148
+const SIDE_LENGTH = 148 * SIDE_SCALE
 /** 对峙完新猫往前踱几步,身子正好到键盘正后方 */
-const SEAT_SHIFT = 70
+const SEAT_SHIFT = 78
 
 /** 这一帧台上有谁、什么姿态 */
 function cast(model: CatModel, now: number): Actor[] {
@@ -339,6 +345,15 @@ function pressAmount(until: number, now: number): number {
   return x < 0.35 ? easeOut(x / 0.35) : 1 - easeIn((x - 0.35) / 0.65)
 }
 
+/** 画布上的一点换算到猫自己的坐标(抵消 withPose 里的平移和歪身子),让爪子在画布上正好落到那个点 */
+function toCatSpace(q: Point, p: Pose): Point {
+  const x = q.x - p.dx - Geo.pivot.x
+  const y = q.y - p.dy - Geo.pivot.y
+  const c = Math.cos(-p.lean)
+  const sn = Math.sin(-p.lean)
+  return { x: Geo.pivot.x + x * c - y * sn, y: Geo.pivot.y + x * sn + y * c }
+}
+
 /** 平时坐在键盘前的姿态:呼吸、打字、握鼠标、打瞌睡,以及没事时的小动作 */
 function workingPose(model: CatModel, now: number): Pose {
   const asleep = model.paused || model.drowsy(now)
@@ -360,7 +375,7 @@ function workingPose(model: CatModel, now: number): Pose {
   }
 
   // 刚打过字:两只爪子悬在键盘上方,轮到谁谁往下按
-  const hover = clamp01((TYPING_HOLD_MS - (now - model.lastKeyAt)) / 220) * 9
+  const hover = clamp01((TYPING_HOLD_MS - (now - model.lastKeyAt)) / 220) * 26
   const leftRest = { x: Geo.leftRest.x, y: Geo.leftRest.y - hover }
   const rightRest = { x: Geo.rightRest.x, y: Geo.rightRest.y - hover }
   const leftDown = pressAmount(model.leftPressUntil, now)
@@ -372,8 +387,11 @@ function workingPose(model: CatModel, now: number): Pose {
   const onMouse = easeOut(Math.min(clamp01((now - model.mouseActiveSince) / 140), clamp01((model.mouseActiveUntil - now) / 180)))
   if (onMouse > 0) {
     const click = now < model.mouseClickUntil ? 2.5 : 0
+    // 身子往鼠标那边探,左前腿从身体侧面伸出去
+    p.lean = -0.1 * onMouse
+    p.dx = -6 * onMouse
     const grip = { x: Geo.mouse.x + model.mouseOffset.x + 3, y: Geo.mouse.y + model.mouseOffset.y - 9 + click }
-    p.leftPaw = lerp(p.leftPaw, grip, onMouse)
+    p.leftPaw = lerp(p.leftPaw, toCatSpace(grip, p), onMouse)
     p.leftShoulder = lerp(Geo.leftShoulder, Geo.leftShoulderOnMouse, onMouse)
   }
 
@@ -391,7 +409,7 @@ function workingPose(model: CatModel, now: number): Pose {
         break
       case 'groom':
         // 抬起右爪舔一舔
-        p.rightPaw = lerp(p.rightPaw, { x: 160, y: 112 + Math.sin(now / 85) * 3 }, hold)
+        p.rightPaw = lerp(p.rightPaw, { x: 158, y: 152 + Math.sin(now / 85) * 3 }, hold)
         p.headTilt = 0.1 * hold
         p.headDy += 3 * hold
         p.eyeOpen = Math.min(p.eyeOpen, 1 - hold)
@@ -418,7 +436,7 @@ function drawSeated(ctx: Ctx, breed: Breed, hat: Hat, p: Pose, now: number) {
   drawTail(ctx, breed, now)
   drawBody(ctx, breed, p)
   ctx.save()
-  ctx.translate(Geo.neck.x, Geo.neck.y + p.headDy)
+  ctx.translate(Geo.neck.x, Geo.headDrop + Geo.neck.y + p.headDy)
   ctx.rotate(p.headTilt)
   ctx.translate(-Geo.neck.x, -Geo.neck.y)
   drawEars(ctx, breed, p)
@@ -459,32 +477,42 @@ function drawBody(ctx: Ctx, breed: Breed, p: Pose) {
   ctx.scale(1 + 0.012 * p.breathe, 1 + 0.004 * p.breathe)
   ctx.translate(-150, -267)
   const body = () => symmetric(ctx, 150, ...BODY)
-  // 平涂:不做明暗,只靠轮廓线和花色区分体积
   body()
   fill(ctx, rgba(breed.body))
 
   ctx.save()
   body()
   ctx.clip()
+  // 很轻的阴影:下巴底下一圈、屁股往下渐深,靠它分出体积,不靠线
+  const shade = (x: number, y: number, r: number, alpha: number) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rgba(breed.bodyShade, alpha))
+    g.addColorStop(1, rgba(breed.bodyShade, 0))
+    ctx.fillStyle = g
+    ctx.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+  shade(150, 160, 46, 0.55)
+  shade(150, 262, 62, 0.45)
+  for (const sign of [-1, 1]) shade(150 + sign * 62, 236, 34, 0.5)
   if (breed.muzzle !== null) {
     // 白围兜(橘白虎斑):接着白嘴套往下的一块
     ctx.beginPath()
-    ctx.moveTo(150, 104)
-    ctx.bezierCurveTo(176, 104, 186, 140, 176, 178)
-    ctx.bezierCurveTo(168, 200, 132, 200, 124, 178)
-    ctx.bezierCurveTo(114, 140, 124, 104, 150, 104)
+    ctx.moveTo(150, 140)
+    ctx.bezierCurveTo(180, 140, 190, 176, 180, 212)
+    ctx.bezierCurveTo(172, 232, 128, 232, 120, 212)
+    ctx.bezierCurveTo(110, 176, 120, 140, 150, 140)
     fill(ctx, rgba(breed.belly))
   }
   if (breed.cowPatch) {
-    ellipse(ctx, 70, 176, 50, 60)
+    ellipse(ctx, 64, 190, 54, 58)
     fill(ctx, rgba(breed.ear))
-    ellipse(ctx, 166, 116, 40, 34)
+    ellipse(ctx, 172, 148, 40, 34)
     fill(ctx, rgba(breed.ear))
   }
   if (breed.stripe !== null) {
     const segs: [Point, Point][] = []
-    for (let y = 150; y <= 240; y += 18) {
-      const w = 46 + (y - 128) * 0.3
+    for (let y = 170; y <= 246; y += 16) {
+      const w = 54 + (y - 170) * 0.22
       segs.push([{ x: 150 - w - 4, y }, { x: 150 - w + 15, y: y + 5 }], [{ x: 150 + w + 4, y }, { x: 150 + w - 15, y: y + 5 }])
     }
     line(ctx, segs)
@@ -496,7 +524,7 @@ function drawBody(ctx: Ctx, breed: Breed, p: Pose) {
 
   // 后脚:从屁股两边探出来一点
   for (const sign of [-1, 1]) {
-    ellipse(ctx, 150 + sign * 62 - 13, 252, 26, 14)
+    ellipse(ctx, 150 + sign * 58 - 14, 253, 28, 15)
     fill(ctx, rgba(breed.paw))
     stroke(ctx, outline, OUTLINE_W)
   }
@@ -584,8 +612,8 @@ function drawHead(ctx: Ctx, breed: Breed, p: Pose) {
   head()
   stroke(ctx, outlineOf(breed), OUTLINE_W)
 
-  drawEye(ctx, Geo.eyeLeft, 13, 15, breed, p.look, p.eyeOpen)
-  drawEye(ctx, Geo.eyeRight, 13, 15, breed, p.look, p.eyeOpen)
+  drawEye(ctx, Geo.eyeLeft, 14.5, 16.5, breed, p.look, p.eyeOpen)
+  drawEye(ctx, Geo.eyeRight, 14.5, 16.5, breed, p.look, p.eyeOpen)
 
   // 小鼻子
   ctx.beginPath()
@@ -674,7 +702,7 @@ function drawEye(ctx: Ctx, c: Point, rx: number, ry: number, breed: Breed, look:
   }
 }
 
-/** 前腿:平时并排立在身前,打字时伸出去按键;暹罗这种重点色越往下越深 */
+/** 前腿:平时并排立在身前;抬起来时正面看是往前伸,腿缩短一截;按下去时伸到键盘上。暹罗这种重点色越往下越深 */
 function drawLegs(ctx: Ctx, breed: Breed, p: Pose) {
   drawLeg(ctx, breed, p.leftShoulder, p.leftPaw)
   drawLeg(ctx, breed, Geo.rightShoulder, p.rightPaw)
@@ -682,49 +710,54 @@ function drawLegs(ctx: Ctx, breed: Breed, p: Pose) {
 
 function drawLeg(ctx: Ctx, breed: Breed, s: Point, paw: Point) {
   const outline = outlineOf(breed)
-  const dx = paw.x - s.x
-  const dy = paw.y - s.y
-  const len = Math.max(1, Math.hypot(dx, dy))
-  const dir = { x: dx / len, y: dy / len }
-  const n = { x: -dir.y, y: dir.x }
-  const ws = 15
   const wp = 12.5
-  const angle = Math.atan2(dir.y, dir.x)
-  const a = { x: s.x + n.x * ws, y: s.y + n.y * ws }
-  const b = { x: paw.x + n.x * wp, y: paw.y + n.y * wp }
-  const d = { x: s.x - n.x * ws, y: s.y - n.y * ws }
-  // 圆头的柱子:肩膀那头是开口的,和身体融在一起,不留横向的断口
+  const [left, right] = limb([s, lerp(s, paw, 0.5), paw], [30, 26, wp * 2])
   const path = () => {
     ctx.beginPath()
-    ctx.moveTo(a.x, a.y)
-    ctx.lineTo(b.x, b.y)
-    ctx.arc(paw.x, paw.y, wp, angle + Math.PI / 2, angle - Math.PI / 2, true)
-    ctx.lineTo(d.x, d.y)
+    ctx.moveTo(left[0].x, left[0].y)
+    for (const q of left.slice(1)) ctx.lineTo(q.x, q.y)
+    for (const q of [...right].reverse()) ctx.lineTo(q.x, q.y)
   }
   const g = ctx.createLinearGradient(s.x, s.y, paw.x, paw.y)
   g.addColorStop(0, rgba(breed.body, 0))
-  g.addColorStop(0.22, rgba(breed.body))
-  g.addColorStop(0.42, rgba(breed.body))
-  g.addColorStop(0.92, rgba(breed.paw))
+  g.addColorStop(0.2, rgba(breed.body))
+  g.addColorStop(0.45, rgba(breed.body))
+  g.addColorStop(0.9, rgba(breed.paw))
   g.addColorStop(1, rgba(breed.paw))
   path()
+  ctx.closePath()
   fill(ctx, g)
+  // 圆爪子
+  ellipse(ctx, paw.x - wp, paw.y - wp * 0.86, wp * 2, wp * 1.72)
+  fill(ctx, rgba(breed.paw))
+  // 两侧轮廓从肩膀处渐渐显出来,和身体连成一体,不留横向的断口
   const edge = ctx.createLinearGradient(s.x, s.y, paw.x, paw.y)
   edge.addColorStop(0, 'rgba(0,0,0,0)')
-  edge.addColorStop(0.3, outline)
+  edge.addColorStop(0.35, outline)
   edge.addColorStop(1, outline)
-  path()
   ctx.strokeStyle = edge
   ctx.lineWidth = OUTLINE_W
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  ctx.stroke()
+  for (const side of [left, right]) {
+    ctx.beginPath()
+    polyline(ctx, side)
+    ctx.stroke()
+  }
+  ellipse(ctx, paw.x - wp, paw.y - wp * 0.86, wp * 2, wp * 1.72)
+  ctx.save()
+  // 爪子只描下半圈,上半圈和腿连着
+  ctx.beginPath()
+  ctx.rect(paw.x - wp - 2, paw.y - 2, wp * 2 + 4, wp + 4)
+  ctx.clip()
+  ellipse(ctx, paw.x - wp, paw.y - wp * 0.86, wp * 2, wp * 1.72)
+  stroke(ctx, outline, OUTLINE_W)
+  ctx.restore()
   // 脚趾缝
   ctx.beginPath()
-  for (const t of [-4, 4]) {
-    const tip = { x: paw.x + dir.x * (wp - 1) + n.x * t, y: paw.y + dir.y * (wp - 1) + n.y * t }
-    ctx.moveTo(tip.x, tip.y)
-    ctx.lineTo(tip.x - dir.x * 4.5, tip.y - dir.y * 4.5)
+  for (const t of [-4.5, 4.5]) {
+    ctx.moveTo(paw.x + t, paw.y + wp * 0.86 - 0.5)
+    ctx.lineTo(paw.x + t * 0.92, paw.y + wp * 0.86 - 5)
   }
   stroke(ctx, outline, 1)
 }
@@ -795,7 +828,7 @@ function drawStanding(ctx: Ctx, breed: Breed, sp: SidePose, now: number) {
   const sec = now / 1000
   ctx.save()
   ctx.translate(sp.noseX, Geo.ground + sp.dy)
-  ctx.scale(sp.facingRight ? 1 : -1, 1)
+  ctx.scale(sp.facingRight ? SIDE_SCALE : -SIDE_SCALE, SIDE_SCALE)
   // 走路时身子跟着一颠一颠
   const bob = sp.walk === null ? 0 : -Math.abs(Math.sin(sp.walk)) * 1.6
 
@@ -810,11 +843,11 @@ function drawStanding(ctx: Ctx, breed: Breed, sp: SidePose, now: number) {
     // 关节:后腿膝盖往前、脚跟往后,折成一个「く」;前腿肘部微微往后、手腕往前
     const along = (k: number) => topX + (foot.x - topX) * k
     const joints = hind
-      ? [top, { x: along(0.35) + 7, y: -40 - lift * 0.4 + bob * 0.5 }, { x: along(0.7) - 7, y: -21 - lift * 0.7 }, foot]
+      ? [top, { x: along(0.35) + 4, y: -40 - lift * 0.4 + bob * 0.5 }, { x: along(0.72) - 5, y: -20 - lift * 0.7 }, foot]
       : [top, { x: along(0.35) - 3, y: -38 - lift * 0.4 + bob * 0.5 }, { x: along(0.75) + 2, y: -17 - lift * 0.8 }, foot]
     const base = remote ? mix(breed.body, breed.bodyShade, 0.75) : breed.body
     const tip = remote ? darken(breed.paw, 0.14) : breed.paw
-    const ankle = 12
+    const ankle = 14
     const g = ctx.createLinearGradient(0, -60, 0, -4)
     g.addColorStop(0, rgba(base))
     g.addColorStop(0.35, rgba(base))
@@ -824,7 +857,7 @@ function drawStanding(ctx: Ctx, breed: Breed, sp: SidePose, now: number) {
     ellipse(ctx, foot.x - ankle / 2 - 2, foot.y - 6.5, ankle + 8, 13)
     fill(ctx, rgba(tip))
     stroke(ctx, outline, OUTLINE_W)
-    const [left, right] = limb(joints, hind ? [28, 19, 13, ankle] : [21, 16, 13, ankle])
+    const [left, right] = limb(joints, hind ? [32, 22, 16, ankle] : [25, 19, 15, ankle])
     ctx.beginPath()
     ctx.moveTo(left[0].x, left[0].y)
     for (const p of left.slice(1)) ctx.lineTo(p.x, p.y)
@@ -861,8 +894,8 @@ function drawStanding(ctx: Ctx, breed: Breed, sp: SidePose, now: number) {
   stroke(ctx, rgba(breed.tail), tw)
 
   // 远处的两条腿
-  leg(-47, -40, false, true, Math.PI)
-  leg(-104, -102, true, true, 0)
+  leg(-64, -60, false, true, Math.PI)
+  leg(-96, -92, true, true, 0)
 
   // 身子:生气时背拱起来
   const chest = { x: -32, y: -78 + 12 * a + bob }
@@ -887,8 +920,17 @@ function drawStanding(ctx: Ctx, breed: Breed, sp: SidePose, now: number) {
   ctx.save()
   body()
   ctx.clip()
-  ellipse(ctx, -122, -62 + bob, 68, 22)
-  fill(ctx, rgba(breed.belly, breed.muzzle === null ? 0.45 : 0.95))
+  if (breed.muzzle !== null) {
+    // 白肚皮只给橘白虎斑;其它品种肚子和身子同色,不画一道浅色带
+    ellipse(ctx, -78, -72 + bob, 56, 40)
+    fill(ctx, rgba(breed.belly))
+  }
+  // 肚子底下很轻的一层阴影,和坐姿那边一致
+  const belly = ctx.createLinearGradient(0, -80 + bob, 0, -42 + bob)
+  belly.addColorStop(0, rgba(breed.bodyShade, 0))
+  belly.addColorStop(1, rgba(breed.bodyShade, 0.5))
+  ctx.fillStyle = belly
+  ctx.fillRect(-150, -80 + bob, 130, 40)
   if (breed.cowPatch) {
     ellipse(ctx, -130, -156 + bob, 60, 64)
     fill(ctx, rgba(breed.ear))
@@ -1210,7 +1252,7 @@ function drawShiftMarks(ctx: Ctx, model: CatModel, now: number) {
     const pop = easeOut(clamp01((t - 120) / 140))
     ctx.save()
     ctx.globalAlpha = clamp01((SHIFT.notice + 260 - t) / 160)
-    ctx.translate(212, 30)
+    ctx.translate(212, 66)
     ctx.scale(pop, pop)
     ctx.rotate(0.2)
     text(ctx, '!', 0, 0, 30, rgba(0xe0574f), 800)
@@ -1222,7 +1264,7 @@ function drawShiftMarks(ctx: Ctx, model: CatModel, now: number) {
   const y = Geo.ground - 146
   // 怒气符号:四道弯钩围成一圈
   ctx.save()
-  ctx.translate(150, y)
+  ctx.translate(STANDOFF_X, y)
   ctx.scale(pulse, pulse)
   ctx.beginPath()
   for (let i = 0; i < 4; i++) {
@@ -1239,9 +1281,9 @@ function drawShiftMarks(ctx: Ctx, model: CatModel, now: number) {
   ctx.save()
   ctx.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(sec * 9))
   line(ctx, [
-    [{ x: 139, y: y + 26 }, { x: 132, y: y + 18 }],
-    [{ x: 161, y: y + 26 }, { x: 168, y: y + 18 }],
-    [{ x: 150, y: y + 23 }, { x: 150, y: y + 15 }],
+    [{ x: STANDOFF_X - 11, y: y + 26 }, { x: STANDOFF_X - 18, y: y + 18 }],
+    [{ x: STANDOFF_X + 11, y: y + 26 }, { x: STANDOFF_X + 18, y: y + 18 }],
+    [{ x: STANDOFF_X, y: y + 23 }, { x: STANDOFF_X, y: y + 15 }],
   ])
   stroke(ctx, rgba(0xe0574f), 2.5)
   ctx.restore()
@@ -1282,7 +1324,7 @@ function drawSnooze(ctx: Ctx, model: CatModel, now: number) {
     const u = ((now + i * (cycle / 3)) % cycle) / cycle
     ctx.save()
     ctx.globalAlpha = Math.sin(Math.PI * u)
-    text(ctx, 'z', 196 + u * 30 + Math.sin(u * Math.PI * 2) * 3, 40 - u * 34, size, rgba(0x8a9bb0), 700)
+    text(ctx, 'z', 196 + u * 30 + Math.sin(u * Math.PI * 2) * 3, 78 - u * 34, size, rgba(0x8a9bb0), 700)
     ctx.restore()
   })
 }

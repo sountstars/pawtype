@@ -157,7 +157,7 @@ export class CatModel {
     const rest = useLeft ? Geo.leftRest : Geo.rightRest
     const target = {
       x: Math.min(Math.max(x, rest.x - Geo.pawReach), rest.x + Geo.pawReach),
-      y: midY(rect) - 9,
+      y: Math.min(midY(rect) - 9, Geo.keyboard.y + Geo.pawDepth),
     }
     this.press(useLeft, target, now)
     this.pressedKey = rect

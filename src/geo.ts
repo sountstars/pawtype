@@ -19,27 +19,32 @@ export const Geo = {
   /** 鼠标在键盘左边,猫用左边那只爪子(画面左侧)握 */
   mouse: { x: 24, y: 290 },
   /** 爪子休息时并排立在身前,爪尖刚好碰到键盘上沿 */
-  leftRest: { x: 123, y: 254 },
-  rightRest: { x: 177, y: 254 },
+  leftRest: { x: 126, y: 255 },
+  rightRest: { x: 174, y: 255 },
   /** 隐私模式 / 手柄:不落到具体键位,两只爪子在固定位置轮流轻拍 */
-  leftTap: { x: 116, y: 280 },
-  rightTap: { x: 184, y: 280 },
-  leftShoulder: { x: 123, y: 188 },
-  rightShoulder: { x: 177, y: 188 },
+  leftTap: { x: 116, y: 274 },
+  rightTap: { x: 184, y: 274 },
+  leftShoulder: { x: 128, y: 178 },
+  rightShoulder: { x: 172, y: 178 },
   /** 左爪去按鼠标时从身体侧面伸出去 */
-  leftShoulderOnMouse: { x: 106, y: 208 },
+  leftShoulderOnMouse: { x: 112, y: 192 },
+  /** 脑袋往下坐进身子里多少:脸、耳朵、帽子按「脑袋自己的坐标」画,再整体往下挪这么多 */
+  headDrop: 40,
+  /** 脑袋自己坐标里的两只眼睛 */
   eyeLeft: { x: 128, y: 72 },
   eyeRight: { x: 172, y: 72 },
-  /** 两眼中点,算视线方向用 */
-  eyesCenter: { x: 150, y: 72 },
-  /** 脖子:歪头、点头绕着它转 */
+  /** 两眼中点在画布上的位置,算视线方向用 */
+  eyesCenter: { x: 150, y: 112 },
+  /** 脖子(脑袋自己的坐标):歪头、点头绕着它转 */
   neck: { x: 150, y: 116 },
   /** 猫落座时缩放的基准点 */
   pivot: { x: 150, y: 266 },
   /** 侧身站着的猫脚下的地面 */
   ground: 264,
-  /** 爪子按键时最多离开休息位多远 */
-  pawReach: 64,
+  /** 爪子按键时最多离开休息位多远:只拍键盘靠猫这一侧,腿不会伸成一根长棍 */
+  pawReach: 20,
+  /** 爪子按键时最多拍到键盘上沿往里多深 */
+  pawDepth: 2,
 }
 
 export const midX = (r: Rect) => r.x + r.w / 2
