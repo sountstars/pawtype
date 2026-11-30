@@ -92,8 +92,8 @@ export class CatModel {
       return
     }
     const rect = rectForKey(key)
-    // 右爪在按鼠标时,所有键都交给左爪
-    const useLeft = now < this.mouseActiveUntil || midX(rect) < midX(Geo.keyboard)
+    // 左爪在按鼠标时,所有键都交给右爪
+    const useLeft = now >= this.mouseActiveUntil && midX(rect) < midX(Geo.keyboard)
     const rest = useLeft ? Geo.leftRest : Geo.rightRest
     const target = {
       x: Math.min(Math.max(midX(rect), rest.x - Geo.pawReach), rest.x + Geo.pawReach),
@@ -108,7 +108,7 @@ export class CatModel {
   /** 不落到具体键位的轻拍:隐私模式下的打字、手柄按键。label 为 null 时不飘字 */
   tap(label: string | null, now: number) {
     if (this.paused) return
-    const left = now < this.mouseActiveUntil ? true : this.nextTapLeft
+    const left = now < this.mouseActiveUntil ? false : this.nextTapLeft
     this.nextTapLeft = !left
     const at = left ? Geo.leftTap : Geo.rightTap
     this.press(left, at, now)

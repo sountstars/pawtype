@@ -12,28 +12,30 @@ export interface Rect {
   h: number
 }
 
-export const STAGE = { w: 320, h: 280 }
+export const STAGE = { w: 320, h: 340 }
 
 export const Geo = {
-  keyboard: { x: 16, y: 198, w: 226, h: 62 } as Rect,
-  mouse: { x: 266, y: 232 },
-  leftRest: { x: 121, y: 190 },
-  rightRest: { x: 179, y: 190 },
+  keyboard: { x: 48, y: 268, w: 252, h: 54 } as Rect,
+  /** 鼠标在键盘左边,猫用左边那只爪子(画面左侧)握 */
+  mouse: { x: 24, y: 290 },
+  /** 爪子休息时搭在键盘上沿 */
+  leftRest: { x: 137, y: 266 },
+  rightRest: { x: 163, y: 266 },
   /** 隐私模式 / 手柄:不落到具体键位,两只爪子在固定位置轮流轻拍 */
-  leftTap: { x: 100, y: 222 },
-  rightTap: { x: 172, y: 222 },
-  leftShoulder: { x: 120, y: 164 },
-  rightShoulder: { x: 180, y: 164 },
-  /** 右爪去按鼠标时身子往右倾,肩膀跟着挪 */
-  rightShoulderOnMouse: { x: 204, y: 182 },
-  eyeLeft: { x: 127, y: 104 },
-  eyeRight: { x: 173, y: 104 },
+  leftTap: { x: 120, y: 286 },
+  rightTap: { x: 186, y: 286 },
+  leftShoulder: { x: 139, y: 150 },
+  rightShoulder: { x: 161, y: 150 },
+  /** 左爪去按鼠标时从肩膀侧面伸出去 */
+  leftShoulderOnMouse: { x: 126, y: 168 },
+  eyeLeft: { x: 134, y: 80 },
+  eyeRight: { x: 166, y: 80 },
   /** 两眼中点,算视线方向用 */
-  eyesCenter: { x: 150, y: 104 },
-  /** 猫歪头、炸毛时绕着转的点(屁股) */
-  pivot: { x: 150, y: 250 },
+  eyesCenter: { x: 150, y: 80 },
+  /** 猫歪身子时绕着转的点 */
+  pivot: { x: 150, y: 268 },
   /** 爪子按键时最多离开休息位多远 */
-  pawReach: 46,
+  pawReach: 64,
 }
 
 export const midX = (r: Rect) => r.x + r.w / 2
