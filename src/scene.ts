@@ -459,23 +459,22 @@ function drawBody(ctx: Ctx, breed: Breed, p: Pose) {
   ctx.scale(1 + 0.012 * p.breathe, 1 + 0.004 * p.breathe)
   ctx.translate(-150, -267)
   const body = () => symmetric(ctx, 150, ...BODY)
-  const g = ctx.createLinearGradient(0, 110, 0, 267)
-  g.addColorStop(0, rgba(breed.body))
-  g.addColorStop(0.75, rgba(breed.body))
-  g.addColorStop(1, rgba(mix(breed.body, breed.bodyShade, 0.7)))
+  // 平涂:不做明暗,只靠轮廓线和花色区分体积
   body()
-  fill(ctx, g)
+  fill(ctx, rgba(breed.body))
 
   ctx.save()
   body()
   ctx.clip()
-  // 胸口一片浅色
-  const bib = ctx.createRadialGradient(150, 150, 2, 150, 160, 46)
-  bib.addColorStop(0, rgba(breed.belly, breed.muzzle === null ? 0.7 : 0.95))
-  bib.addColorStop(0.5, rgba(breed.belly, breed.muzzle === null ? 0.35 : 0.7))
-  bib.addColorStop(1, rgba(breed.belly, 0))
-  ctx.fillStyle = bib
-  ctx.fillRect(100, 110, 100, 120)
+  if (breed.muzzle !== null) {
+    // 白围兜(橘白虎斑):接着白嘴套往下的一块
+    ctx.beginPath()
+    ctx.moveTo(150, 104)
+    ctx.bezierCurveTo(176, 104, 186, 140, 176, 178)
+    ctx.bezierCurveTo(168, 200, 132, 200, 124, 178)
+    ctx.bezierCurveTo(114, 140, 124, 104, 150, 104)
+    fill(ctx, rgba(breed.belly))
+  }
   if (breed.cowPatch) {
     ellipse(ctx, 70, 176, 50, 60)
     fill(ctx, rgba(breed.ear))
@@ -532,12 +531,8 @@ function drawEars(ctx: Ctx, breed: Breed, p: Pose) {
 
 function drawHead(ctx: Ctx, breed: Breed, p: Pose) {
   const head = () => symmetric(ctx, 150, ...HEAD)
-  const g = ctx.createRadialGradient(144, 58, 4, 150, 76, 58)
-  g.addColorStop(0, rgba(lighten(breed.body, 0.06)))
-  g.addColorStop(0.7, rgba(breed.body))
-  g.addColorStop(1, rgba(mix(breed.body, breed.bodyShade, 0.45)))
   head()
-  fill(ctx, g)
+  fill(ctx, rgba(breed.body))
 
   ctx.save()
   head()
@@ -736,28 +731,35 @@ function drawLeg(ctx: Ctx, breed: Breed, s: Point, paw: Point) {
 
 // ---------- 换班时侧身站着的猫 ----------
 
-/** 二次贝塞尔曲线上的点和切线方向 */
-function quad(a: Point, b: Point, c: Point, t: number): { p: Point; d: Point } {
-  const u = 1 - t
-  return {
-    p: { x: u * u * a.x + 2 * u * t * b.x + t * t * c.x, y: u * u * a.y + 2 * u * t * b.y + t * t * c.y },
-    d: { x: 2 * u * (b.x - a.x) + 2 * t * (c.x - b.x), y: 2 * u * (b.y - a.y) + 2 * t * (c.y - b.y) },
-  }
-}
-
-/** 一条上粗下细的腿:沿中线(腿根 → 膝 → 脚)取点,两侧按粗细外扩,返回左右两条边 */
-function limb(top: Point, knee: Point, foot: Point, w0: number, w1: number): [Point[], Point[]] {
+/**
+ * 一条有关节的腿:中线是穿过各关节点(腿根 → 膝 → 脚踝 → 脚)的平滑曲线,
+ * widths 是每个关节处的粗细;返回轮廓的左右两条边
+ */
+function limb(joints: Point[], widths: number[]): [Point[], Point[]] {
   const left: Point[] = []
   const right: Point[] = []
-  const steps = 8
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps
-    const { p, d } = quad(top, knee, foot, t)
-    const len = Math.max(0.01, Math.hypot(d.x, d.y))
-    const w = (w0 + (w1 - w0) * t) / 2
-    const n = { x: (-d.y / len) * w, y: (d.x / len) * w }
-    left.push({ x: p.x + n.x, y: p.y + n.y })
-    right.push({ x: p.x - n.x, y: p.y - n.y })
+  const at = (i: number) => joints[Math.min(joints.length - 1, Math.max(0, i))]
+  const steps = 6
+  for (let seg = 0; seg < joints.length - 1; seg++) {
+    // Catmull-Rom:曲线正好穿过每个关节
+    const p0 = at(seg - 1)
+    const p1 = at(seg)
+    const p2 = at(seg + 1)
+    const p3 = at(seg + 2)
+    for (let i = seg === 0 ? 0 : 1; i <= steps; i++) {
+      const t = i / steps
+      const pos = (k: 'x' | 'y') =>
+        0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t * t * t)
+      const der = (k: 'x' | 'y') =>
+        0.5 * ((p2[k] - p0[k]) + 2 * (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t + 3 * (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t * t)
+      const p = { x: pos('x'), y: pos('y') }
+      const d = { x: der('x'), y: der('y') }
+      const len = Math.max(0.01, Math.hypot(d.x, d.y))
+      const w = (widths[seg] + (widths[seg + 1] - widths[seg]) * t) / 2
+      const n = { x: (-d.y / len) * w, y: (d.x / len) * w }
+      left.push({ x: p.x + n.x, y: p.y + n.y })
+      right.push({ x: p.x - n.x, y: p.y - n.y })
+    }
   }
   return [left, right]
 }
@@ -805,7 +807,11 @@ function drawStanding(ctx: Ctx, breed: Breed, sp: SidePose, now: number) {
     const brace = (hind ? -6 : 6) * a
     const top = { x: topX, y: (hind ? -60 : -58) + bob }
     const foot = { x: footX + brace + swing, y: -6 - lift }
-    const knee = { x: (hind ? topX - 9 : topX + 1) + brace * 0.4 + swing * 0.5, y: -31 - lift * 0.5 }
+    // 关节:后腿膝盖往前、脚跟往后,折成一个「く」;前腿肘部微微往后、手腕往前
+    const along = (k: number) => topX + (foot.x - topX) * k
+    const joints = hind
+      ? [top, { x: along(0.35) + 7, y: -40 - lift * 0.4 + bob * 0.5 }, { x: along(0.7) - 7, y: -21 - lift * 0.7 }, foot]
+      : [top, { x: along(0.35) - 3, y: -38 - lift * 0.4 + bob * 0.5 }, { x: along(0.75) + 2, y: -17 - lift * 0.8 }, foot]
     const base = remote ? mix(breed.body, breed.bodyShade, 0.75) : breed.body
     const tip = remote ? darken(breed.paw, 0.14) : breed.paw
     const ankle = 12
@@ -818,7 +824,7 @@ function drawStanding(ctx: Ctx, breed: Breed, sp: SidePose, now: number) {
     ellipse(ctx, foot.x - ankle / 2 - 2, foot.y - 6.5, ankle + 8, 13)
     fill(ctx, rgba(tip))
     stroke(ctx, outline, OUTLINE_W)
-    const [left, right] = limb(top, knee, foot, hind ? 28 : 21, ankle)
+    const [left, right] = limb(joints, hind ? [28, 19, 13, ankle] : [21, 16, 13, ankle])
     ctx.beginPath()
     ctx.moveTo(left[0].x, left[0].y)
     for (const p of left.slice(1)) ctx.lineTo(p.x, p.y)
