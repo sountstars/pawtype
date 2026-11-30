@@ -8,7 +8,7 @@
 
 住在桌面角落的键鼠同步桌宠 · macOS / Windows · 6 只猫轮流陪你上班
 
-[下载](../../releases/latest) · [功能](#功能) · [安装](#下载安装) · [常见问题](#常见问题) · [English](README.en.md)
+[下载](../../releases/latest) · [功能](#功能) · [安装](#下载安装) · [常见问题](#常见问题) · [请猫猫吃罐罐](#请猫猫吃罐罐) · [English](README.en.md)
 
 <img src="docs/images/cat-0.png" width="300" alt="暹罗猫在敲键盘" />
 <img src="docs/images/shift-standoff.png" width="300" alt="换班时两只猫顶额头对峙" />
@@ -197,15 +197,13 @@ mac 上检查「系统设置 → 隐私与安全性 → 辅助功能」里 PawTy
 
 灵感来自 [Clack Clack](https://github.com/Chingyim/Clack-Clack)(创意源于抖音博主「米粒」)、[BongoCat](https://github.com/ayangweb/BongoCat) 和 Steam 上的 Bongo Cat。本项目的猫、键盘和音效均为独立实现,由代码绘制 / 合成,不包含上述项目的任何素材。
 
-<!-- 打赏:把收款码存成 docs/images/donate-alipay.png 后,删掉这一行和本节末尾的结束注释,并在顶部导航加回「[请猫猫吃罐罐](#请猫猫吃罐罐)」
 ## 请猫猫吃罐罐
 
 PawType 免费、开源,以后也一直是。没有付费版,也没有「打赏解锁」的功能。
 
 如果这几只猫陪你敲过不少字,愿意的话可以用支付宝请它们吃个罐头 🥫,多少都是心意。不方便也完全没关系:点个 ⭐ Star、提个 Issue、或者把它推荐给同样天天敲键盘的朋友,猫猫一样开心。
 
-<img src="docs/images/donate-alipay.png" width="220" alt="支付宝收款码" />
--->
+<img src="docs/images/donate-alipay.png" width="260" alt="支付宝收款码" />
 
 ## 许可
 

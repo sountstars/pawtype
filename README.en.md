@@ -63,15 +63,13 @@ Push a `v*` tag to let GitHub Actions build macOS universal, Windows x64 and Win
 
 Inspired by [Clack Clack](https://github.com/Chingyim/Clack-Clack), [BongoCat](https://github.com/ayangweb/BongoCat) and Bongo Cat on Steam. All artwork and sounds in PawType are drawn and synthesized in code; no assets from those projects are included.
 
-<!-- Donation: remove this line and the closing comment below once docs/images/donate-alipay.png is added
 ## Buy the cats a treat
 
 PawType is free and open source, and will stay that way. There is no paid version and nothing is locked behind a tip.
 
 If the cats have kept you company through a lot of typing, you're welcome to buy them a can of cat food 🥫 via Alipay (scan with the Alipay app). Starring the repo, opening an issue or telling a friend helps just as much.
 
-<img src="docs/images/donate-alipay.png" width="220" alt="Alipay QR code" />
--->
+<img src="docs/images/donate-alipay.png" width="260" alt="Alipay QR code" />
 
 ## License
 
