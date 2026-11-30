@@ -5,6 +5,8 @@ export interface Settings {
   hat: number
   scale: number
   shiftAnimation: boolean
+  /** 待机动画:没人打字时猫也会呼吸、摆尾巴、做小动作 */
+  idleMotion: boolean
   standoffVoice: boolean
   autoShiftMinutes: number
   paused: boolean
@@ -28,6 +30,7 @@ export const DEFAULTS: Settings = {
   hat: 0,
   scale: 1,
   shiftAnimation: true,
+  idleMotion: true,
   standoffVoice: true,
   autoShiftMinutes: 30,
   paused: false,
@@ -95,6 +98,7 @@ export function loadSettings(): Settings {
     hat: Math.round(num(raw.hat, d.hat, 0, 99)),
     scale: num(raw.scale, d.scale, SCALE_MIN, SCALE_MAX),
     shiftAnimation: bool(raw.shiftAnimation, d.shiftAnimation),
+    idleMotion: bool(raw.idleMotion, d.idleMotion),
     standoffVoice: bool(raw.standoffVoice, d.standoffVoice),
     autoShiftMinutes: Math.round(num(raw.autoShiftMinutes, d.autoShiftMinutes, 0, 24 * 60)),
     paused: bool(raw.paused, d.paused),

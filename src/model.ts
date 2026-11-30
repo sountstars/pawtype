@@ -7,14 +7,24 @@ export interface Keycap {
   born: number
 }
 
-/** 猫猫换班:新猫从左边进场 → 两只猫顶额头炸毛对峙 3 秒 → 旧猫离场 → 新猫坐回键盘前。时间单位毫秒 */
+/**
+ * 猫猫换班:新猫从左边走进来 → 旧猫发现、转身 → 两只猫弓背顶鼻子对峙 3 秒 → 旧猫走掉 → 新猫坐到键盘前。
+ * 时间单位毫秒
+ */
 export interface Shift {
   from: number
   to: number
   start: number
 }
 
-export const SHIFT = { enterEnd: 900, standoffEnd: 3900, exitEnd: 4700, total: 5300 }
+export const SHIFT = {
+  /** 旧猫发现来者、从坐姿转成侧身 */
+  notice: 420,
+  enterEnd: 1300,
+  standoffEnd: 4300,
+  exitEnd: 5300,
+  total: 5900,
+}
 
 export interface Bubble {
   text: string
@@ -22,12 +32,33 @@ export interface Bubble {
   until: number
 }
 
-export const PRESS_MS = 120
+/** 没人打字时猫自己的小动作 */
+export type IdleKind = 'yawn' | 'groom' | 'look' | 'tilt' | 'ear'
+
+export interface Idle {
+  kind: IdleKind
+  start: number
+  /** 朝哪边:-1 左,1 右 */
+  dir: number
+}
+
+export const IDLE_MS: Record<IdleKind, number> = { yawn: 1900, groom: 2800, look: 2600, tilt: 2400, ear: 700 }
+/** 小动作出现的权重:抖耳朵、张望最常见,舔爪子、打哈欠偶尔来一次 */
+const IDLE_WEIGHTS: [IdleKind, number][] = [['ear', 4], ['look', 3], ['tilt', 3], ['groom', 2], ['yawn', 2]]
+
+export const PRESS_MS = 150
 export const KEYCAP_MS = 900
 export const BLINK_MS = 160
+/** 最后一次按键之后,爪子还悬在键盘上多久才放下 */
+export const TYPING_HOLD_MS = 700
+/** 键鼠安静多久之后才做小动作 */
+export const QUIET_MS = 3000
+/** 键鼠安静多久之后打瞌睡 */
+export const DROWSY_MS = 180_000
+export const WAKE_MS = 320
 
 /**
- * 猫的全部状态。画面每帧直接读这些值;activeUntil 之前逐帧刷新,之后停帧省电。
+ * 猫的全部状态。画面每帧直接读这些值;activeUntil 之前全速刷新,之后降到待机帧率。
  * 时间统一用 performance.now() 的毫秒数
  */
 export class CatModel {
@@ -42,6 +73,8 @@ export class CatModel {
   /** 键盘下方显示今日敲击数 */
   showCounter = false
   counter = 0
+  /** 待机动画:关掉后不做小动作、不打瞌睡 */
+  idleMotion = true
   platform: Platform = 'macos'
 
   activeUntil = 0
@@ -53,12 +86,21 @@ export class CatModel {
   pressedKeyUntil = 0
   private nextTapLeft = true
 
+  /** 左爪这一轮握鼠标的起止时间 */
+  mouseActiveSince = 0
   mouseActiveUntil = 0
   mouseClickUntil = 0
   /** 光标在屏幕上的相对位置映射成小鼠标的偏移 */
   mouseOffset: Point = { x: 0, y: 0 }
   /** 视线方向,各分量 -1...1 */
   look: Point = { x: 0, y: 0 }
+
+  lastKeyAt = -Infinity
+  /** 最后一次键鼠动静;初值 0 = 启动时算刚动过,不会一上来就打瞌睡 */
+  lastInputAt = 0
+  /** 从瞌睡里被吵醒的时刻 */
+  wokeAt = -Infinity
+  idle: Idle | null = null
 
   blinkAt = -Infinity
   keycaps: Keycap[] = []
@@ -85,8 +127,25 @@ export class CatModel {
     this.onPoke()
   }
 
+  /** 键鼠太久没动静:猫自己睡着了 */
+  drowsy(now: number): boolean {
+    return this.idleMotion && !this.paused && !this.shift && now - this.lastInputAt >= DROWSY_MS
+  }
+
+  /** 任何键鼠动静都走这里:吵醒瞌睡,打断舔爪子之类占着爪子的小动作 */
+  private touch(now: number) {
+    if (this.drowsy(now)) {
+      this.wokeAt = now
+      this.poke(now + WAKE_MS + 50)
+    }
+    this.lastInputAt = now
+    this.idle = null
+  }
+
   keyDown(key: string, now: number) {
     if (this.paused) return
+    this.touch(now)
+    this.lastKeyAt = now
     if (this.privacy) {
       this.tap(null, now)
       return
@@ -97,7 +156,7 @@ export class CatModel {
     const rest = useLeft ? Geo.leftRest : Geo.rightRest
     const target = {
       x: Math.min(Math.max(midX(rect), rest.x - Geo.pawReach), rest.x + Geo.pawReach),
-      y: midY(rect) - 3,
+      y: midY(rect) - 9,
     }
     this.press(useLeft, target, now)
     this.pressedKey = rect
@@ -108,12 +167,14 @@ export class CatModel {
   /** 不落到具体键位的轻拍:隐私模式下的打字、手柄按键。label 为 null 时不飘字 */
   tap(label: string | null, now: number) {
     if (this.paused) return
+    this.touch(now)
+    this.lastKeyAt = now
     const left = now < this.mouseActiveUntil ? false : this.nextTapLeft
     this.nextTapLeft = !left
     const at = left ? Geo.leftTap : Geo.rightTap
     this.press(left, at, now)
     if (label) this.addKeycap(label, { x: at.x, y: Geo.keyboard.y }, now)
-    else this.poke(now + PRESS_MS + 50)
+    this.poke(now + TYPING_HOLD_MS + 50)
   }
 
   private press(left: boolean, target: Point, now: number) {
@@ -132,25 +193,48 @@ export class CatModel {
     this.poke(now + KEYCAP_MS + 50)
   }
 
-  mouseMoved(offset: Point, look: Point, now: number) {
-    if (this.paused) return
-    this.mouseOffset = offset
-    this.look = look
+  private holdMouse(now: number) {
+    if (now >= this.mouseActiveUntil) this.mouseActiveSince = now
     this.mouseActiveUntil = now + 800
     this.poke(now + 850)
   }
 
+  mouseMoved(offset: Point, look: Point, now: number) {
+    if (this.paused) return
+    this.touch(now)
+    this.mouseOffset = offset
+    this.look = look
+    this.holdMouse(now)
+  }
+
   mouseDown(now: number) {
     if (this.paused) return
+    this.touch(now)
     this.mouseClickUntil = now + PRESS_MS
-    this.mouseActiveUntil = now + 800
     this.counter += 1
-    this.poke(now + 850)
+    this.holdMouse(now)
   }
 
   blink(now: number) {
     this.blinkAt = now
     this.poke(now + BLINK_MS + 50)
+  }
+
+  /** 键鼠安静时随机来一个小动作;正忙、睡着、换班时不做。random 留给测试注入 */
+  idleAct(now: number, random: () => number = Math.random): IdleKind | null {
+    if (!this.idleMotion || this.paused || this.shift || this.drowsy(now) || now - this.lastInputAt < QUIET_MS) return null
+    if (this.idle && now - this.idle.start < IDLE_MS[this.idle.kind]) return null
+    const total = IDLE_WEIGHTS.reduce((sum, [, w]) => sum + w, 0)
+    let pick = random() * total
+    let kind: IdleKind = IDLE_WEIGHTS[0][0]
+    for (const [k, w] of IDLE_WEIGHTS) {
+      kind = k
+      pick -= w
+      if (pick < 0) break
+    }
+    this.idle = { kind, start: now, dir: random() < 0.5 ? -1 : 1 }
+    this.poke(now + IDLE_MS[kind] + 50)
+    return kind
   }
 
   say(text: string, ms: number, now: number, delay = 0) {
@@ -163,6 +247,8 @@ export class CatModel {
   startShift(to: number, now: number) {
     if (this.shift || to === this.breedIndex) return
     this.shift = { from: this.breedIndex, to, start: now }
+    this.idle = null
+    this.lastInputAt = now
     this.say(`${breedAt(to).name}来陪班啦`, 2200, now, SHIFT.exitEnd)
     this.poke(now + SHIFT.total + 50)
   }

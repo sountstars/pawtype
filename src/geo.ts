@@ -1,4 +1,4 @@
-// 场景里的固定坐标:画布 320×280,左上角为原点
+// 场景里的固定坐标:画布 320×340,左上角为原点
 
 export interface Point {
   x: number
@@ -18,22 +18,26 @@ export const Geo = {
   keyboard: { x: 48, y: 268, w: 252, h: 54 } as Rect,
   /** 鼠标在键盘左边,猫用左边那只爪子(画面左侧)握 */
   mouse: { x: 24, y: 290 },
-  /** 爪子休息时搭在键盘上沿 */
-  leftRest: { x: 137, y: 266 },
-  rightRest: { x: 163, y: 266 },
+  /** 爪子休息时并排立在身前,爪尖刚好碰到键盘上沿 */
+  leftRest: { x: 123, y: 254 },
+  rightRest: { x: 177, y: 254 },
   /** 隐私模式 / 手柄:不落到具体键位,两只爪子在固定位置轮流轻拍 */
-  leftTap: { x: 120, y: 286 },
-  rightTap: { x: 186, y: 286 },
-  leftShoulder: { x: 139, y: 150 },
-  rightShoulder: { x: 161, y: 150 },
-  /** 左爪去按鼠标时从肩膀侧面伸出去 */
-  leftShoulderOnMouse: { x: 126, y: 168 },
-  eyeLeft: { x: 134, y: 80 },
-  eyeRight: { x: 166, y: 80 },
+  leftTap: { x: 116, y: 280 },
+  rightTap: { x: 184, y: 280 },
+  leftShoulder: { x: 123, y: 188 },
+  rightShoulder: { x: 177, y: 188 },
+  /** 左爪去按鼠标时从身体侧面伸出去 */
+  leftShoulderOnMouse: { x: 106, y: 208 },
+  eyeLeft: { x: 128, y: 72 },
+  eyeRight: { x: 172, y: 72 },
   /** 两眼中点,算视线方向用 */
-  eyesCenter: { x: 150, y: 80 },
-  /** 猫歪身子时绕着转的点 */
-  pivot: { x: 150, y: 268 },
+  eyesCenter: { x: 150, y: 72 },
+  /** 脖子:歪头、点头绕着它转 */
+  neck: { x: 150, y: 116 },
+  /** 猫落座时缩放的基准点 */
+  pivot: { x: 150, y: 266 },
+  /** 侧身站着的猫脚下的地面 */
+  ground: 264,
   /** 爪子按键时最多离开休息位多远 */
   pawReach: 64,
 }

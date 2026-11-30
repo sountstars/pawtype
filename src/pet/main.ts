@@ -29,24 +29,33 @@ let winPos = { x: 0, y: 0 }
 let scaleFactor = 1
 let lastShiftAt = performance.now()
 let nextBlink = performance.now() + 3000
+let nextIdleAt = performance.now() + 6000
 let countDay = today()
 let savedCount = 0
 
 // ---------- 画面 ----------
 
+/** 待机时(只有呼吸、摆尾巴)两帧之间隔多久:约 24 帧 / 秒,够顺又省电 */
+const IDLE_FRAME_MS = 42
+
 let frame = 0
+let idleTimer = 0
+const requestFrame = () => {
+  if (!frame) frame = requestAnimationFrame(render)
+}
 function render() {
   frame = 0
+  clearTimeout(idleTimer)
+  idleTimer = 0
   const now = performance.now()
   const dpr = window.devicePixelRatio || 1
   ctx.setTransform(dpr * settings.scale, 0, 0, dpr * settings.scale, 0, 0)
   drawScene(ctx, model, now)
-  // 有动静才逐帧刷新,没动静就停,省电
-  if (model.animating(now)) frame = requestAnimationFrame(render)
+  // 有动静全速刷新;没动静时降到待机帧率;关了待机动画或猫躲起来了就彻底停
+  if (model.animating(now)) requestFrame()
+  else if (settings.idleMotion && !hiddenForFullscreen) idleTimer = window.setTimeout(requestFrame, IDLE_FRAME_MS)
 }
-model.onPoke = () => {
-  if (!frame) frame = requestAnimationFrame(render)
-}
+model.onPoke = requestFrame
 
 function resizeCanvas() {
   const dpr = window.devicePixelRatio || 1
@@ -86,6 +95,7 @@ async function applySettings(next: Settings, from: 'local' | 'remote') {
   model.privacy = next.privacy
   model.showLegends = next.showLegends
   model.showCounter = next.showCounter
+  model.idleMotion = next.idleMotion
   if (prev.paused !== next.paused) {
     model.paused = next.paused
     model.say(next.paused ? 'Zzz…(同步已暂停)' : '醒啦,继续干活', 2000, performance.now())
@@ -157,6 +167,8 @@ async function setHiddenForFullscreen(hidden: boolean) {
   if (hidden) await win.hide()
   else await win.show()
   pushSound()
+  // 躲起来时画面停了,回来要重新开始刷新
+  if (!hidden) model.poke(performance.now() + 50)
 }
 
 async function placeWindow() {
@@ -351,6 +363,10 @@ async function tick() {
     if (!settings.paused) model.blink(now)
     nextBlink = now + 2500 + Math.random() * 3500
   }
+  if (now >= nextIdleAt) {
+    if (!hiddenForFullscreen) model.idleAct(now)
+    nextIdleAt = now + 5000 + Math.random() * 9000
+  }
   const minutes = settings.autoShiftMinutes
   if (minutes > 0 && !model.shift && !settings.paused && !hiddenForFullscreen && now - lastShiftAt >= minutes * 60_000) {
     shiftNow()
@@ -386,6 +402,7 @@ async function main() {
   model.paused = settings.paused
   model.showLegends = settings.showLegends
   model.showCounter = settings.showCounter
+  model.idleMotion = settings.idleMotion
   resizeCanvas()
   await win.setSize(new LogicalSize(STAGE.w * settings.scale, STAGE.h * settings.scale))
   await placeWindow()

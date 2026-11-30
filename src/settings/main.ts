@@ -88,6 +88,7 @@ document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((tab) => {
 // ---------- 绑定 ----------
 
 $('#shift-now').addEventListener('click', () => emitTo('main', EVENTS.shiftNow).catch(() => {}))
+toggle('idle-motion', 'idleMotion')
 toggle('shift-animation', 'shiftAnimation')
 toggle('standoff-voice', 'standoffVoice')
 select('auto-shift', 'autoShiftMinutes', AUTO_SHIFT.map((o) => ({ label: o.label, value: o.minutes })))

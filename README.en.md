@@ -20,7 +20,8 @@ A keyboard & mouse–synced desktop pet for macOS and Windows · six cats take t
 - **Keyboard sync**: the paw lands on the matching key of a mini keyboard, the key lights up and its label floats away. Modifier legends follow your OS (Ctrl / Win / Alt on Windows, ⌃ ⌥ ⌘ on macOS)
 - **Mouse sync**: the cat grabs a tiny mouse that follows your cursor; its eyes track the pointer. Left / right / middle clicks react
 - **Gamepad sync**: Xbox / PlayStation / Switch Pro controllers make the cat tap too
-- **Shift change**: 6 cats (Siamese, Black, Orange-and-white tabby, Ginger, Tuxedo, British Blue). The new cat walks in from the left, the two **puff up and stand forehead-to-forehead for 3 seconds** (with a hiss), then the old one leaves. Double-click the cat, use the menu, or auto-rotate every 15 / 30 / 60 minutes. Animation and voice can be turned off
+- **Alive when idle**: the cat breathes, sways its tail and blinks; every few seconds it flicks an ear, looks around, tilts its head, licks a paw or yawns. After 3 minutes without input it dozes off and wakes the moment you type. Idle frames run at about 24 fps and can be turned off in Settings → Appearance
+- **Shift change**: 6 cats (Siamese, Black, Orange-and-white tabby, Ginger, Tuxedo, British Blue). The new cat walks in from the left, the old one notices and turns, the two **arch their backs and stand nose-to-nose for 3 seconds** (with a hiss), then the old one walks off and the new one hops into the seat. Double-click the cat, use the menu, or auto-rotate every 15 / 30 / 60 minutes. Animation and voice can be turned off
 - **Hats**: beanie, crown, bow, headphones, sunglasses
 - **Synthesized sounds** (no recorded samples): MX Clear (tactile), MX Blue (clicky), Red (linear) switches; crisp or heavy mouse clicks; separate toggles and volume
 - **Privacy mode** for screen sharing: gentle taps only, no key names, no key positions, no sound

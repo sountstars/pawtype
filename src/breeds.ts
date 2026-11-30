@@ -29,13 +29,13 @@ export const BREEDS: Breed[] = [
   {
     name: '暹罗猫', intro: '蓝眼睛,深咖啡色面罩',
     body: 0xf1e8dc, bodyShade: 0xd9c7b2, belly: 0xfbf6ef, ear: 0x4a3226, earInner: 0x6b4a3a, paw: 0x4a3226,
-    tail: 0x4a3226, tailRing: null, mask: 0x4a3226, muzzle: null, eye: 0x45b4f5, nose: 0x2e1e17, line: 0x2e1e17,
+    tail: 0x4a3226, tailRing: null, mask: 0x4a3226, muzzle: null, eye: 0x45b4f5, nose: 0xdba9a4, line: 0x2e1e17,
     whisker: [0xede3d6, 0.85], stripe: null, cowPatch: false,
   },
   {
     name: '黑猫', intro: '一身黑,金色眼睛',
     body: 0x2c2c30, bodyShade: 0x1e1e21, belly: 0x38383d, ear: 0x1e1e21, earInner: 0x4a3a40, paw: 0x1e1e21,
-    tail: 0x1e1e21, tailRing: null, mask: null, muzzle: null, eye: 0xf6c744, nose: 0x4a3a40, line: 0x111113,
+    tail: 0x1e1e21, tailRing: null, mask: null, muzzle: null, eye: 0xf6c744, nose: 0x6b565d, line: 0x111113,
     whisker: [0xbdbdc4, 0.7], stripe: null, cowPatch: false,
   },
   {
