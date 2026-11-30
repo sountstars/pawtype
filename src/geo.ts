@@ -16,20 +16,20 @@ export const STAGE = { w: 320, h: 280 }
 
 export const Geo = {
   keyboard: { x: 16, y: 198, w: 226, h: 62 } as Rect,
-  mouse: { x: 270, y: 233 },
+  mouse: { x: 266, y: 232 },
   leftRest: { x: 121, y: 190 },
   rightRest: { x: 179, y: 190 },
   /** 隐私模式 / 手柄:不落到具体键位,两只爪子在固定位置轮流轻拍 */
   leftTap: { x: 100, y: 222 },
   rightTap: { x: 172, y: 222 },
-  leftShoulder: { x: 122, y: 160 },
-  rightShoulder: { x: 178, y: 160 },
+  leftShoulder: { x: 120, y: 164 },
+  rightShoulder: { x: 180, y: 164 },
   /** 右爪去按鼠标时身子往右倾,肩膀跟着挪 */
-  rightShoulderOnMouse: { x: 194, y: 168 },
-  eyeLeft: { x: 128, y: 100 },
-  eyeRight: { x: 172, y: 100 },
+  rightShoulderOnMouse: { x: 204, y: 182 },
+  eyeLeft: { x: 127, y: 104 },
+  eyeRight: { x: 173, y: 104 },
   /** 两眼中点,算视线方向用 */
-  eyesCenter: { x: 150, y: 100 },
+  eyesCenter: { x: 150, y: 104 },
   /** 猫歪头、炸毛时绕着转的点(屁股) */
   pivot: { x: 150, y: 250 },
   /** 爪子按键时最多离开休息位多远 */

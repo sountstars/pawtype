@@ -86,7 +86,6 @@ function text(ctx: Ctx, s: string, x: number, y: number, size: number, color: st
   ctx.fillText(s, x, y)
 }
 
-const mirrored = (pts: Point[]) => pts.map((p) => ({ x: 300 - p.x, y: p.y }))
 const easeIn = (x: number) => x * x
 const easeOut = (x: number) => 1 - (1 - x) * (1 - x)
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
@@ -96,6 +95,7 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 /** 画整个场景:猫(换班时两只)、键盘、鼠标、飘起来的键帽、对话气泡 */
 export function drawScene(ctx: Ctx, model: CatModel, now: number) {
   ctx.clearRect(0, 0, STAGE.w, STAGE.h)
+  drawShadow(ctx)
   const cats = poses(model, now)
   for (const [breed, p] of cats) withPose(ctx, p, () => drawCat(ctx, breed, model.hat, p, now))
   drawKeyboard(ctx, model, now)
@@ -190,204 +190,398 @@ function workingPose(model: CatModel, now: number): Pose {
   return p
 }
 
+// ---------- 配色工具 ----------
+
+function mix(a: number, b: number, t: number): number {
+  const ch = (h: number, s: number) => (h >> s) & 0xff
+  const m = (s: number) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * t)
+  return (m(16) << 16) | (m(8) << 8) | m(0)
+}
+const lighten = (h: number, t: number) => mix(h, 0xffffff, t)
+const darken = (h: number, t: number) => mix(h, 0x000000, t)
+/** 描边色:比身上的暗部再深一截,半透明,像手绘贴纸的轮廓 */
+const outlineOf = (b: Breed) => rgba(darken(b.bodyShade, 0.45), 0.7)
+
+// ---------- 对称轮廓 ----------
+
+/** 右半边轮廓的一段:相对中线的 dx 和 y */
+type Seg = { c1: Point; c2: Point; p: Point } | { p: Point }
+
+/** 由右半边轮廓(从顶部中点顺时针到底部中点)生成左右对称的闭合路径 */
+function symmetric(ctx: Ctx, cx: number, start: Point, segs: Seg[]) {
+  const at = (q: Point, sign: number) => ({ x: cx + q.x * sign, y: q.y })
+  ctx.beginPath()
+  const s0 = at(start, 1)
+  ctx.moveTo(s0.x, s0.y)
+  for (const seg of segs) {
+    const p = at(seg.p, 1)
+    if ('c1' in seg) {
+      const a = at(seg.c1, 1)
+      const b = at(seg.c2, 1)
+      ctx.bezierCurveTo(a.x, a.y, b.x, b.y, p.x, p.y)
+    } else ctx.lineTo(p.x, p.y)
+  }
+  // 左半边:把右半边倒着走一遍(控制点对调)
+  const points = [start, ...segs.map((s) => s.p)]
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const seg = segs[i]
+    const to = at(points[i], -1)
+    if ('c1' in seg) {
+      const a = at(seg.c2, -1)
+      const b = at(seg.c1, -1)
+      ctx.bezierCurveTo(a.x, a.y, b.x, b.y, to.x, to.y)
+    } else ctx.lineTo(to.x, to.y)
+  }
+  ctx.closePath()
+}
+
+const HEAD_START = { x: 0, y: 42 }
+const HEAD: Seg[] = [
+  { c1: { x: 34, y: 42 }, c2: { x: 54, y: 52 }, p: { x: 60, y: 70 } },
+  { c1: { x: 66, y: 86 }, c2: { x: 71, y: 100 }, p: { x: 72, y: 114 } },
+  // 腮帮上的一撮毛
+  { p: { x: 65, y: 122 } },
+  { p: { x: 71, y: 127 } },
+  { c1: { x: 66, y: 140 }, c2: { x: 56, y: 149 }, p: { x: 42, y: 152 } },
+  { c1: { x: 28, y: 156 }, c2: { x: 14, y: 157 }, p: { x: 0, y: 157 } },
+]
+const BODY_START = { x: 0, y: 128 }
+const BODY: Seg[] = [
+  { c1: { x: 38, y: 128 }, c2: { x: 60, y: 146 }, p: { x: 66, y: 174 } },
+  { c1: { x: 72, y: 204 }, c2: { x: 68, y: 240 }, p: { x: 50, y: 254 } },
+  { p: { x: 0, y: 254 } },
+]
+
+const headPath = (ctx: Ctx) => symmetric(ctx, 150, HEAD_START, HEAD)
+const bodyPath = (ctx: Ctx) => symmetric(ctx, 150, BODY_START, BODY)
+
 // ---------- 猫 ----------
 
 function drawCat(ctx: Ctx, breed: Breed, hat: Hat, p: Pose, now: number) {
   drawTail(ctx, breed, p.puff, now)
   drawBody(ctx, breed)
+  drawEars(ctx, breed, p.angry)
   drawHead(ctx, breed, p)
   drawHat(ctx, hat)
 }
 
+/** 地上的影子:垫在猫和键盘底下 */
+function drawShadow(ctx: Ctx) {
+  ctx.save()
+  ctx.translate(142, 262)
+  ctx.scale(1, 0.09)
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 140)
+  g.addColorStop(0, 'rgba(60,40,20,0.22)')
+  g.addColorStop(1, 'rgba(60,40,20,0)')
+  ctx.fillStyle = g
+  ctx.beginPath()
+  ctx.arc(0, 0, 140, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
 function drawTail(ctx: Ctx, breed: Breed, puff: number, now: number) {
-  const sway = Math.sin((now / 1000) * 2.2) * 7 * (1 - puff)
+  const sway = Math.sin((now / 1000) * 2.2) * 6 * (1 - puff)
   const path = () => {
     ctx.beginPath()
-    ctx.moveTo(196, 196)
-    ctx.bezierCurveTo(262, 206, 270 + sway * 0.5, 150 - puff * 10, 252 + sway, 132 - puff * 14)
+    ctx.moveTo(196, 214)
+    ctx.bezierCurveTo(246, 222, 268, 196, 258 + sway * 0.4, 168 - puff * 8)
+    ctx.bezierCurveTo(252 + sway * 0.6, 150 - puff * 10, 240 + sway, 140 - puff * 12, 230 + sway, 132 - puff * 14)
   }
-  const width = 15 + 10 * puff
+  const width = 15 + 9 * puff
   if (puff > 0) {
     // 炸毛:外面一圈短刺
     path()
     ctx.setLineDash([2, 2.5])
-    stroke(ctx, rgba(breed.tail, 0.8), width + 7)
+    stroke(ctx, rgba(breed.tail, 0.85), width + 8)
     ctx.setLineDash([])
   }
+  path()
+  stroke(ctx, outlineOf(breed), width + 3)
   path()
   stroke(ctx, rgba(breed.tail), width)
   if (breed.tailRing !== null) {
     path()
-    ctx.setLineDash([5, 9])
-    ctx.lineDashOffset = -4
+    ctx.setLineDash([5, 8])
+    ctx.lineDashOffset = -3
     stroke(ctx, rgba(breed.tailRing), width, 'butt')
     ctx.setLineDash([])
     ctx.lineDashOffset = 0
   }
+  // 尾巴尖上的一点高光
+  path()
+  ctx.save()
+  ctx.translate(-1.5, -1.5)
+  stroke(ctx, rgba(0xffffff, 0.12), width * 0.35)
+  ctx.restore()
 }
 
 function drawBody(ctx: Ctx, breed: Breed) {
-  const r = { x: 70, y: 108, w: 160, h: 152 }
-  const g = ctx.createLinearGradient(0, r.y + 40, 0, r.y + r.h)
-  g.addColorStop(0, rgba(breed.body))
+  const g = ctx.createRadialGradient(132, 150, 10, 150, 190, 120)
+  g.addColorStop(0, rgba(lighten(breed.body, 0.08)))
+  g.addColorStop(0.55, rgba(breed.body))
   g.addColorStop(1, rgba(breed.bodyShade))
-  ellipse(ctx, r.x, r.y, r.w, r.h)
+  bodyPath(ctx)
   fill(ctx, g)
-  ellipse(ctx, 112, 140, 76, 90)
-  fill(ctx, rgba(breed.belly, breed.muzzle === null ? 0.75 : 1))
 
-  if (breed.cowPatch || breed.stripe !== null) {
-    ctx.save()
-    ellipse(ctx, r.x, r.y, r.w, r.h)
-    ctx.clip()
-    if (breed.cowPatch) {
-      ellipse(ctx, 78, 150, 46, 38)
-      fill(ctx, rgba(breed.ear))
-      ellipse(ctx, 186, 176, 34, 28)
-      fill(ctx, rgba(breed.ear))
+  ctx.save()
+  bodyPath(ctx)
+  ctx.clip()
+  // 胸口一片浅色,边缘柔和
+  const belly = ctx.createRadialGradient(150, 196, 4, 150, 196, 50)
+  belly.addColorStop(0, rgba(breed.belly, breed.muzzle === null ? 0.9 : 1))
+  belly.addColorStop(0.75, rgba(breed.belly, breed.muzzle === null ? 0.55 : 0.9))
+  belly.addColorStop(1, rgba(breed.belly, 0))
+  ctx.fillStyle = belly
+  ctx.fillRect(90, 140, 120, 130)
+  if (breed.cowPatch) {
+    ellipse(ctx, 78, 160, 44, 40)
+    fill(ctx, rgba(breed.ear))
+    ellipse(ctx, 190, 184, 36, 30)
+    fill(ctx, rgba(breed.ear))
+  }
+  if (breed.stripe !== null) {
+    const segs: [Point, Point][] = []
+    for (let y = 160; y <= 210; y += 15) {
+      segs.push([{ x: 82, y }, { x: 98, y: y + 5 }], [{ x: 218, y }, { x: 202, y: y + 5 }])
     }
-    if (breed.stripe !== null) {
-      const segs: [Point, Point][] = []
-      for (let y = 150; y <= 200; y += 16) {
-        segs.push([{ x: 72, y }, { x: 92, y: y + 4 }], [{ x: 228, y }, { x: 208, y: y + 4 }])
-      }
-      line(ctx, segs)
-      stroke(ctx, rgba(breed.stripe, 0.7), 4)
-    }
-    ctx.restore()
+    line(ctx, segs)
+    stroke(ctx, rgba(breed.stripe, 0.75), 4.5)
+  }
+  ctx.restore()
+
+  bodyPath(ctx)
+  stroke(ctx, outlineOf(breed), 1.8)
+}
+
+function earPath(ctx: Ctx, sign: number, inner: boolean, flat: number) {
+  const x = (dx: number) => 150 + dx * sign
+  // 生气时耳尖往外、往下压
+  const tx = flat * 1.4
+  const ty = flat
+  ctx.beginPath()
+  if (inner) {
+    ctx.moveTo(x(55), 80)
+    ctx.bezierCurveTo(x(58), 62, x(54 + tx), 44 + ty, x(48 + tx), 36 + ty)
+    ctx.quadraticCurveTo(x(45 + tx), 32 + ty, x(41 + tx), 37 + ty)
+    ctx.bezierCurveTo(x(35), 44, x(28), 50, x(22), 58)
+  } else {
+    ctx.moveTo(x(62), 88)
+    ctx.bezierCurveTo(x(66), 64, x(60 + tx), 38 + ty, x(52 + tx), 25 + ty)
+    ctx.quadraticCurveTo(x(47 + tx), 18 + ty, x(41 + tx), 24 + ty)
+    ctx.bezierCurveTo(x(32), 33, x(20), 44, x(10), 54)
+  }
+  ctx.closePath()
+}
+
+function drawEars(ctx: Ctx, breed: Breed, angry: boolean) {
+  const flat = angry ? 9 : 0
+  for (const sign of [-1, 1]) {
+    earPath(ctx, sign, false, flat)
+    fill(ctx, rgba(breed.ear))
+    stroke(ctx, outlineOf(breed), 1.8)
+    const g = ctx.createLinearGradient(0, 30, 0, 80)
+    g.addColorStop(0, rgba(breed.earInner, 0.6))
+    g.addColorStop(1, rgba(lighten(breed.earInner, 0.25)))
+    earPath(ctx, sign, true, flat)
+    fill(ctx, g)
   }
 }
 
 function drawHead(ctx: Ctx, breed: Breed, p: Pose) {
-  // 生气时耳朵往两边压
-  const flat = p.angry ? 8 : 0
-  const outer = [{ x: 94, y: 86 }, { x: 104 - flat * 1.5, y: 22 + flat }, { x: 144, y: 54 }]
-  const inner = [{ x: 103, y: 74 }, { x: 109 - flat * 1.5, y: 36 + flat }, { x: 133, y: 57 }]
-  for (const pts of [outer, mirrored(outer)]) {
-    polygon(ctx, pts)
-    fill(ctx, rgba(breed.ear))
-  }
-  for (const pts of [inner, mirrored(inner)]) {
-    polygon(ctx, pts)
-    fill(ctx, rgba(breed.earInner))
-  }
-
-  const head = () => ellipse(ctx, 86, 46, 128, 112)
-  head()
-  fill(ctx, rgba(breed.body))
+  const g = ctx.createRadialGradient(138, 78, 8, 150, 104, 92)
+  g.addColorStop(0, rgba(lighten(breed.body, 0.1)))
+  g.addColorStop(0.6, rgba(breed.body))
+  g.addColorStop(1, rgba(mix(breed.body, breed.bodyShade, 0.7)))
+  headPath(ctx)
+  fill(ctx, g)
 
   ctx.save()
-  head()
+  headPath(ctx)
   ctx.clip()
   if (breed.mask !== null) {
-    const g = ctx.createRadialGradient(150, 110, 0, 150, 110, 52)
-    g.addColorStop(0, rgba(breed.mask, 0.96))
-    g.addColorStop(0.45, rgba(breed.mask, 0.78))
-    g.addColorStop(1, rgba(breed.mask, 0))
-    ctx.fillStyle = g
-    ctx.fillRect(80, 40, 140, 130)
+    // 暹罗面罩:从鼻子往外晕开,盖住两只眼睛
+    const m = ctx.createRadialGradient(150, 116, 4, 150, 110, 58)
+    m.addColorStop(0, rgba(breed.mask, 0.97))
+    m.addColorStop(0.4, rgba(breed.mask, 0.85))
+    m.addColorStop(0.75, rgba(breed.mask, 0.35))
+    m.addColorStop(1, rgba(breed.mask, 0))
+    ctx.fillStyle = m
+    ctx.fillRect(70, 40, 160, 130)
   }
   if (breed.muzzle !== null) {
     ctx.beginPath()
-    ctx.moveTo(150, 84)
-    ctx.quadraticCurveTo(112, 96, 100, 160)
-    ctx.lineTo(200, 160)
-    ctx.quadraticCurveTo(188, 96, 150, 84)
+    ctx.moveTo(150, 86)
+    ctx.bezierCurveTo(136, 88, 128, 104, 120, 124)
+    ctx.bezierCurveTo(112, 140, 104, 150, 96, 162)
+    ctx.lineTo(204, 162)
+    ctx.bezierCurveTo(196, 150, 188, 140, 180, 124)
+    ctx.bezierCurveTo(172, 104, 164, 88, 150, 86)
     fill(ctx, rgba(breed.muzzle))
   }
   if (breed.cowPatch) {
-    ellipse(ctx, 150, 40, 62, 58)
+    ellipse(ctx, 152, 30, 76, 66)
     fill(ctx, rgba(breed.ear))
   }
   if (breed.stripe !== null) {
     line(ctx, [
-      [{ x: 140, y: 50 }, { x: 143, y: 64 }],
-      [{ x: 150, y: 48 }, { x: 150, y: 64 }],
-      [{ x: 160, y: 50 }, { x: 157, y: 64 }],
+      [{ x: 141, y: 46 }, { x: 144, y: 60 }],
+      [{ x: 150, y: 44 }, { x: 150, y: 61 }],
+      [{ x: 159, y: 46 }, { x: 156, y: 60 }],
+      [{ x: 80, y: 96 }, { x: 94, y: 100 }],
+      [{ x: 82, y: 108 }, { x: 95, y: 110 }],
+      [{ x: 220, y: 96 }, { x: 206, y: 100 }],
+      [{ x: 218, y: 108 }, { x: 205, y: 110 }],
     ])
     stroke(ctx, rgba(breed.stripe), 4)
   }
-  if (breed.mask === null && !breed.cowPatch) {
-    for (const x of [108, 176]) {
-      ellipse(ctx, x, 114, 16, 9)
-      fill(ctx, rgba(0xf29ca3, 0.35))
-    }
+  // 腮红
+  for (const x of [110, 190]) {
+    const b = ctx.createRadialGradient(x, 126, 0, x, 126, 12)
+    b.addColorStop(0, rgba(0xff8fa3, breed.mask !== null || breed.body < 0x404040 ? 0.25 : 0.4))
+    b.addColorStop(1, rgba(0xff8fa3, 0))
+    ctx.fillStyle = b
+    ctx.fillRect(x - 14, 112, 28, 28)
   }
   ctx.restore()
+
+  headPath(ctx)
+  stroke(ctx, outlineOf(breed), 1.8)
 
   drawEye(ctx, Geo.eyeLeft, p, breed, false)
   drawEye(ctx, Geo.eyeRight, p, breed, true)
 
-  polygon(ctx, [{ x: 145, y: 116 }, { x: 155, y: 116 }, { x: 150, y: 122 }])
+  // 鼻子:圆润的小倒三角 + 一点高光
+  const noseY = 118
+  ctx.beginPath()
+  ctx.moveTo(144.5, noseY - 2)
+  ctx.quadraticCurveTo(150, noseY - 5, 155.5, noseY - 2)
+  ctx.quadraticCurveTo(155, noseY + 2, 150, noseY + 4.5)
+  ctx.quadraticCurveTo(145, noseY + 2, 144.5, noseY - 2)
   fill(ctx, rgba(breed.nose))
+  ellipse(ctx, 147.5, noseY - 2.6, 3, 1.6)
+  fill(ctx, 'rgba(255,255,255,0.45)')
 
   if (p.angry) {
-    // 哈气:张嘴露出一点红
-    ellipse(ctx, 143, 123, 14, 10)
-    fill(ctx, rgba(0x8e2f3a))
-    stroke(ctx, rgba(breed.line), 1.2)
-  } else {
+    // 哈气:张嘴露出一点红和小尖牙
     ctx.beginPath()
-    ctx.moveTo(150, 122)
-    ctx.quadraticCurveTo(149, 128, 143, 127)
-    ctx.moveTo(150, 122)
-    ctx.quadraticCurveTo(151, 128, 157, 127)
+    ctx.moveTo(143, 126)
+    ctx.quadraticCurveTo(150, 121, 157, 126)
+    ctx.quadraticCurveTo(150, 138, 143, 126)
+    fill(ctx, rgba(0x8e2f3a))
     stroke(ctx, rgba(breed.line), 1.3)
+    for (const x of [145.5, 154.5]) {
+      polygon(ctx, [{ x: x - 1.5, y: 125 }, { x: x + 1.5, y: 125 }, { x, y: 128.5 }])
+      fill(ctx, '#fff')
+    }
+  } else {
+    // ω 形小嘴
+    ctx.beginPath()
+    ctx.moveTo(150, noseY + 4.5)
+    ctx.lineTo(150, noseY + 7)
+    ctx.moveTo(150, noseY + 7)
+    ctx.bezierCurveTo(149, noseY + 11, 143, noseY + 11, 142.5, noseY + 7.5)
+    ctx.moveTo(150, noseY + 7)
+    ctx.bezierCurveTo(151, noseY + 11, 157, noseY + 11, 157.5, noseY + 7.5)
+    stroke(ctx, rgba(breed.line), 1.4)
   }
 
-  const whiskers: [Point, Point][] = []
-  for (const [a, b] of [
-    [{ x: 128, y: 118 }, { x: 92, y: 111 }],
-    [{ x: 128, y: 122 }, { x: 90, y: 124 }],
-  ] as [Point, Point][]) {
-    whiskers.push([a, b], [{ x: 300 - a.x, y: a.y }, { x: 300 - b.x, y: b.y }])
+  const whiskers: [Point, Point, Point][] = [
+    [{ x: 122, y: 117 }, { x: 104, y: 111 }, { x: 88, y: 112 }],
+    [{ x: 122, y: 122 }, { x: 104, y: 121 }, { x: 87, y: 124 }],
+    [{ x: 123, y: 127 }, { x: 108, y: 130 }, { x: 93, y: 136 }],
+  ]
+  ctx.beginPath()
+  for (const [a, c, b] of whiskers) {
+    ctx.moveTo(a.x, a.y)
+    ctx.quadraticCurveTo(c.x, c.y, b.x, b.y)
+    ctx.moveTo(300 - a.x, a.y)
+    ctx.quadraticCurveTo(300 - c.x, c.y, 300 - b.x, b.y)
   }
-  line(ctx, whiskers)
-  stroke(ctx, rgba(breed.whisker[0], breed.whisker[1]), 1)
+  stroke(ctx, rgba(breed.whisker[0], breed.whisker[1]), 0.9)
 }
 
 function drawEye(ctx: Ctx, c: Point, p: Pose, breed: Breed, mirror: boolean) {
   if (p.eyesClosed) {
+    // 眯眼:向下弯的弧线 + 睫毛
     ctx.beginPath()
-    ctx.moveTo(c.x - 11, c.y + 1)
-    ctx.quadraticCurveTo(c.x, c.y + 7, c.x + 11, c.y + 1)
+    ctx.moveTo(c.x - 11, c.y)
+    ctx.quadraticCurveTo(c.x, c.y + 8, c.x + 11, c.y)
     stroke(ctx, rgba(breed.line), 2.4)
     return
   }
-  ellipse(ctx, c.x - 12, c.y - 13, 24, 26)
-  fill(ctx, rgba(breed.eye))
-  stroke(ctx, rgba(breed.line, 0.8), 1.4)
-  const pupil = { x: c.x + p.look.x * 5, y: c.y + p.look.y * 5 }
-  const w = p.angry ? 3.5 : 9
-  ellipse(ctx, pupil.x - w / 2, pupil.y - 9, w, 18)
-  fill(ctx, '#111')
-  ellipse(ctx, pupil.x - 4.5, pupil.y - 7, 4.4, 4.4)
-  fill(ctx, '#fff')
+  const rx = 13
+  const ry = 14
   if (p.angry) {
-    // 皱眉:眉毛朝鼻子压下去
+    // 怒目:上眼皮压下来,只露下半个眼睛
+    ctx.save()
+    ctx.beginPath()
     const sign = mirror ? -1 : 1
-    line(ctx, [[{ x: c.x - 13 * sign, y: c.y - 19 }, { x: c.x + 9 * sign, y: c.y - 12 }]])
+    ctx.moveTo(c.x - 16, c.y - 4 - 4 * sign)
+    ctx.lineTo(c.x + 16, c.y - 4 + 4 * sign)
+    ctx.lineTo(c.x + 16, c.y + 20)
+    ctx.lineTo(c.x - 16, c.y + 20)
+    ctx.closePath()
+    ctx.clip()
+  }
+  const iris = ctx.createRadialGradient(c.x, c.y + 6, 1, c.x, c.y + 2, rx + 2)
+  iris.addColorStop(0, rgba(lighten(breed.eye, 0.45)))
+  iris.addColorStop(0.6, rgba(breed.eye))
+  iris.addColorStop(1, rgba(darken(breed.eye, 0.3)))
+  ellipse(ctx, c.x - rx, c.y - ry, rx * 2, ry * 2)
+  fill(ctx, iris)
+  const pupil = { x: c.x + p.look.x * 4.5, y: c.y + p.look.y * 4.5 }
+  const pw = p.angry ? 4 : 12
+  ellipse(ctx, pupil.x - pw / 2, pupil.y - 9.5, pw, 19)
+  fill(ctx, '#15110f')
+  // 两个高光,让眼睛有神
+  ellipse(ctx, pupil.x - 6, pupil.y - 8, 6.5, 6.5)
+  fill(ctx, '#fff')
+  ellipse(ctx, pupil.x + 2.5, pupil.y + 4, 2.6, 2.6)
+  fill(ctx, 'rgba(255,255,255,0.85)')
+  ellipse(ctx, c.x - rx, c.y - ry, rx * 2, ry * 2)
+  stroke(ctx, rgba(darken(breed.eye, 0.55), 0.9), 1.6)
+  if (p.angry) {
+    ctx.restore()
+    const sign = mirror ? -1 : 1
+    line(ctx, [[{ x: c.x - 15, y: c.y - 5 - 4 * sign }, { x: c.x + 15, y: c.y - 5 + 4 * sign }]])
     stroke(ctx, rgba(breed.line), 3)
+  } else {
+    // 上眼线
+    ctx.beginPath()
+    ctx.ellipse(c.x, c.y, rx + 0.3, ry + 0.3, 0, Math.PI * 1.08, Math.PI * 1.92)
+    stroke(ctx, rgba(breed.line), 2.4)
   }
 }
 
 function drawArms(ctx: Ctx, breed: Breed, p: Pose) {
+  const outline = outlineOf(breed)
   for (const [shoulder, paw] of [
     [Geo.leftShoulder, p.leftPaw],
     [p.rightShoulder, p.rightPaw],
   ] as [Point, Point][]) {
+    // 圆滚滚的前腿:先描一圈轮廓再填色;暹罗这种重点色从肘部往下渐深
     const g = ctx.createLinearGradient(shoulder.x, shoulder.y, paw.x, paw.y)
     g.addColorStop(0, rgba(breed.body))
+    g.addColorStop(0.35, rgba(breed.body))
     g.addColorStop(1, rgba(breed.paw))
+    line(ctx, [[shoulder, paw]])
+    stroke(ctx, outline, 23)
     line(ctx, [[shoulder, paw]])
     ctx.strokeStyle = g
     ctx.lineWidth = 20
     ctx.lineCap = 'round'
     ctx.stroke()
-    ellipse(ctx, paw.x - 12, paw.y - 8, 24, 17)
+    // 肉垫爪子
+    ellipse(ctx, paw.x - 13, paw.y - 8.5, 26, 19)
     fill(ctx, rgba(breed.paw))
-    line(ctx, [-4, 4].map((dx) => [{ x: paw.x + dx, y: paw.y + 4 }, { x: paw.x + dx, y: paw.y + 7.5 }] as [Point, Point]))
-    stroke(ctx, rgba(breed.line, 0.35), 1)
+    stroke(ctx, outline, 1.6)
+    ctx.beginPath()
+    for (const dx of [-4.5, 4.5]) {
+      ctx.moveTo(paw.x + dx, paw.y + 9)
+      ctx.quadraticCurveTo(paw.x + dx * 1.05, paw.y + 5, paw.x + dx * 0.9, paw.y + 3)
+    }
+    stroke(ctx, outline, 1.2)
   }
 }
 
@@ -458,15 +652,15 @@ function drawHat(ctx: Ctx, hat: Hat) {
     }
     case Hat.Sunglasses: {
       for (const x of [Geo.eyeLeft.x, Geo.eyeRight.x]) {
-        const lens = { x: x - 16, y: Geo.eyeLeft.y - 11, w: 32, h: 22 }
+        const lens = { x: x - 18, y: Geo.eyeLeft.y - 13, w: 36, h: 27 }
         roundRect(ctx, lens, 8)
         fill(ctx, rgba(0x1c1c1e, 0.95))
-        roundRect(ctx, { x: lens.x + 5, y: lens.y + 4, w: 9, h: 4 }, 2)
+        roundRect(ctx, { x: lens.x + 6, y: lens.y + 5, w: 10, h: 4 }, 2)
         fill(ctx, 'rgba(255,255,255,0.35)')
       }
       ctx.beginPath()
-      ctx.moveTo(144, 96)
-      ctx.quadraticCurveTo(150, 92, 156, 96)
+      ctx.moveTo(141, 99)
+      ctx.quadraticCurveTo(150, 94, 159, 99)
       stroke(ctx, rgba(0x1c1c1e), 2.5)
       return
     }
@@ -477,23 +671,36 @@ function drawHat(ctx: Ctx, hat: Hat) {
 
 function drawKeyboard(ctx: Ctx, model: CatModel, now: number) {
   const kb = Geo.keyboard
-  roundRect(ctx, { ...kb, y: kb.y + 3 }, 9)
-  fill(ctx, 'rgba(0,0,0,0.12)')
-  roundRect(ctx, kb, 9)
-  fill(ctx, rgba(0x2b2b2f))
-  roundRect(ctx, { x: kb.x + 3, y: kb.y + 3, w: kb.w - 6, h: kb.h - 6 }, 7)
-  fill(ctx, rgba(0x3a3a40))
+  const shell = ctx.createLinearGradient(0, kb.y, 0, kb.y + kb.h)
+  shell.addColorStop(0, rgba(0x45454c))
+  shell.addColorStop(1, rgba(0x26262a))
+  roundRect(ctx, kb, 10)
+  fill(ctx, shell)
+  roundRect(ctx, { x: kb.x + 0.5, y: kb.y + 0.5, w: kb.w - 1, h: kb.h - 1 }, 10)
+  stroke(ctx, 'rgba(255,255,255,0.12)', 1)
+  roundRect(ctx, { x: kb.x + 4, y: kb.y + 4, w: kb.w - 8, h: kb.h - 8 }, 7)
+  fill(ctx, rgba(0x1d1d21))
   const pressed = !model.privacy && now < model.pressedKeyUntil ? model.pressedKey : null
   const legends = model.showLegends && !model.privacy
   const mac = model.platform === 'macos'
   for (const cell of KEY_CELLS) {
     const down = pressed === cell.rect
-    const r = down ? { ...cell.rect, y: cell.rect.y + 1 } : cell.rect
-    roundRect(ctx, r, 2)
-    fill(ctx, down ? rgba(0xffd45c) : cell.accent ? rgba(0xf2a541) : rgba(0xefeae2))
+    const base = down ? 0xffd45c : cell.accent ? 0xf2a541 : 0xf4efe7
+    const r = cell.rect
+    // 键帽:底下一道深色的边,按下去时整颗往下沉、边看不见
+    if (!down) {
+      roundRect(ctx, { ...r, y: r.y + 1.2 }, 2.2)
+      fill(ctx, rgba(darken(base, 0.22)))
+    }
+    const top = { ...r, y: r.y + (down ? 1.2 : 0), h: r.h - (down ? 0 : 0.6) }
+    const face = ctx.createLinearGradient(0, top.y, 0, top.y + top.h)
+    face.addColorStop(0, rgba(lighten(base, 0.35)))
+    face.addColorStop(1, rgba(base))
+    roundRect(ctx, top, 2.2)
+    fill(ctx, face)
     if (legends && cell.legend) {
       const s = mac ? cell.legend.mac : cell.legend.win
-      text(ctx, s, r.x + r.w / 2, r.y + r.h / 2 + 0.3, s.length > 2 ? 4.2 : 5.5, rgba(0x6b645b))
+      text(ctx, s, top.x + top.w / 2, top.y + top.h / 2 + 0.3, s.length > 2 ? 4.2 : 5.5, rgba(darken(base, 0.55)))
     }
   }
 }
@@ -501,24 +708,27 @@ function drawKeyboard(ctx: Ctx, model: CatModel, now: number) {
 function drawMouse(ctx: Ctx, model: CatModel, now: number) {
   const c = { x: Geo.mouse.x + model.mouseOffset.x, y: Geo.mouse.y + model.mouseOffset.y }
   const r = { x: c.x - 13, y: c.y - 18, w: 26, h: 36 }
-  ellipse(ctx, r.x, r.y + 2, r.w, r.h)
-  fill(ctx, 'rgba(0,0,0,0.1)')
+  ellipse(ctx, r.x + 1, r.y + 3, r.w, r.h)
+  fill(ctx, 'rgba(60,40,20,0.14)')
+  const shell = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h)
+  shell.addColorStop(0, rgba(0xffffff))
+  shell.addColorStop(1, rgba(0xe6e0d6))
   ellipse(ctx, r.x, r.y, r.w, r.h)
-  fill(ctx, rgba(0xf5f2ec))
+  fill(ctx, shell)
   if (now < model.mouseClickUntil) {
     ctx.save()
     ellipse(ctx, r.x, r.y, r.w, r.h)
     ctx.clip()
-    ctx.fillStyle = rgba(0xdcd5c9)
-    ctx.fillRect(r.x, r.y, r.w / 2, r.h / 2)
+    ctx.fillStyle = rgba(0xd9d1c4)
+    ctx.fillRect(r.x, r.y, r.w / 2, r.h / 2 - 2)
     ctx.restore()
   }
   ellipse(ctx, r.x, r.y, r.w, r.h)
-  stroke(ctx, rgba(0x9c958b), 1.2)
-  line(ctx, [[{ x: c.x, y: r.y + 1 }, { x: c.x, y: c.y - 2 }]])
-  stroke(ctx, rgba(0x9c958b), 1)
-  roundRect(ctx, { x: c.x - 2, y: r.y + 6, w: 4, h: 7 }, 2)
-  fill(ctx, rgba(0xd6a85e))
+  stroke(ctx, rgba(0x9c958b), 1.3)
+  line(ctx, [[{ x: c.x, y: r.y + 1 }, { x: c.x, y: c.y - 3 }], [{ x: r.x + 2, y: c.y - 3 }, { x: r.x + r.w - 2, y: c.y - 3 }]])
+  stroke(ctx, rgba(0xb8b0a4), 1)
+  roundRect(ctx, { x: c.x - 2.2, y: r.y + 5, w: 4.4, h: 8 }, 2.2)
+  fill(ctx, rgba(0xf2a541))
 }
 
 // ---------- 特效与文字 ----------
