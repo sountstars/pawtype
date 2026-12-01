@@ -18,7 +18,7 @@ A keyboard & mouse–synced desktop pet for macOS and Windows · six cats take t
 ## Features
 
 - **Keyboard sync**: the paw lands on the matching key of a mini keyboard, the key lights up and its label floats away. Modifier legends follow your OS (Ctrl / Win / Alt on Windows, ⌃ ⌥ ⌘ on macOS)
-- **Mouse sync**: the cat grabs a tiny mouse that follows your cursor; its eyes track the pointer. Left / right / middle clicks react
+- **Mouse sync**: the cat grabs a tiny mouse that follows your cursor; its eyes track the pointer and its head turns slightly to follow. Left / right / middle clicks react
 - **Gamepad sync**: Xbox / PlayStation / Switch Pro controllers make the cat tap too
 - **Keeps an eye on your AI coding agent**: with Claude Code or Codex, the cat types along while the agent works, turns and waves (with a meow and a red "!") when the agent is waiting for your approval, and hops happily when it's done. Multiple sessions are tracked; waiting ones take priority. One-click setup for Claude Code in Settings → AI (adds a few `X-PawType`-tagged curl hooks to `~/.claude/settings.json`, backs it up first, removable); a one-line `notify` config for Codex. The cat only listens on `127.0.0.1:47823` and only reads event names, session ids and tool names — never prompts, replies or code
 - **Alive when idle**: the cat breathes, sways its tail and blinks; every few seconds it flicks an ear, looks around, tilts its head, licks a paw or yawns. After 3 minutes without input it dozes off and wakes the moment you type. Idle frames run at about 24 fps and can be turned off in Settings → Appearance

@@ -486,12 +486,16 @@ function workingPose(model: CatModel, now: number): Pose {
 
 // ---------- 正面坐着的猫 ----------
 
+/** 脑袋跟视线:整颗头的位移(像素)、歪头(弧度),以及五官相对脸再多挪的像素 */
+const HEAD_FOLLOW = { x: 3, y: 2, tilt: 0.05, faceX: 2.5, faceY: 1.5 }
+
 function drawSeated(ctx: Ctx, breed: Breed, hat: Hat, p: Pose, now: number) {
   drawTail(ctx, breed, now)
   drawBody(ctx, breed, p)
   ctx.save()
-  ctx.translate(Geo.neck.x, Geo.headDrop + Geo.neck.y + p.headDy)
-  ctx.rotate(p.headTilt)
+  // 脑袋跟着视线微微转过去:朝那边挪几像素、歪一点,五官再多挪一点做出转头的立体感
+  ctx.translate(Geo.neck.x + p.look.x * HEAD_FOLLOW.x, Geo.headDrop + Geo.neck.y + p.headDy + p.look.y * HEAD_FOLLOW.y)
+  ctx.rotate(p.headTilt + p.look.x * HEAD_FOLLOW.tilt)
   ctx.translate(-Geo.neck.x, -Geo.neck.y)
   drawEars(ctx, breed, p)
   drawHead(ctx, breed, p)
@@ -666,6 +670,8 @@ function drawHead(ctx: Ctx, breed: Breed, p: Pose) {
   head()
   stroke(ctx, outlineOf(breed), OUTLINE_W)
 
+  ctx.save()
+  ctx.translate(p.look.x * HEAD_FOLLOW.faceX, p.look.y * HEAD_FOLLOW.faceY)
   drawEye(ctx, Geo.eyeLeft, 14.5, 16.5, breed, p.look, p.eyeOpen)
   drawEye(ctx, Geo.eyeRight, 14.5, 16.5, breed, p.look, p.eyeOpen)
 
@@ -708,6 +714,7 @@ function drawHead(ctx: Ctx, breed: Breed, p: Pose) {
     }
   }
   stroke(ctx, isDark(breed) ? rgba(breed.whisker[0], breed.whisker[1]) : rgba(breed.line, 0.65), 0.9)
+  ctx.restore()
 }
 
 /**
