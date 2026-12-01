@@ -20,6 +20,7 @@ A keyboard & mouse–synced desktop pet for macOS and Windows · six cats take t
 - **Keyboard sync**: the paw lands on the matching key of a mini keyboard, the key lights up and its label floats away. Modifier legends follow your OS (Ctrl / Win / Alt on Windows, ⌃ ⌥ ⌘ on macOS)
 - **Mouse sync**: the cat grabs a tiny mouse that follows your cursor; its eyes track the pointer. Left / right / middle clicks react
 - **Gamepad sync**: Xbox / PlayStation / Switch Pro controllers make the cat tap too
+- **Keeps an eye on your AI coding agent**: with Claude Code or Codex, the cat types along while the agent works, turns and waves (with a meow and a red "!") when the agent is waiting for your approval, and hops happily when it's done. Multiple sessions are tracked; waiting ones take priority. One-click setup for Claude Code in Settings → AI (adds a few `X-PawType`-tagged curl hooks to `~/.claude/settings.json`, backs it up first, removable); a one-line `notify` config for Codex. The cat only listens on `127.0.0.1:47823` and only reads event names, session ids and tool names — never prompts, replies or code
 - **Alive when idle**: the cat breathes, sways its tail and blinks; every few seconds it flicks an ear, looks around, tilts its head, licks a paw or yawns. After 3 minutes without input it dozes off and wakes the moment you type. Idle frames run at about 24 fps and can be turned off in Settings → Appearance
 - **Shift change**: 6 cats (Siamese, Black, Orange-and-white tabby, Ginger, Tuxedo, British Blue). The new cat walks in from the left, the old one notices and turns, the two **arch their backs and stand nose-to-nose for 3 seconds** (with a hiss), then the old one walks off and the new one hops into the seat. Double-click the cat, use the menu, or auto-rotate every 15 / 30 / 60 minutes. Animation and voice can be turned off
 - **Hats**: beanie, crown, bow, headphones, sunglasses
@@ -45,7 +46,7 @@ Grab the latest build from [Releases](../../releases/latest):
 
 ## Privacy
 
-PawType only reads *which* key or mouse button is down and where the cursor is. It never reads typed text or the clipboard, never stores key history, never touches the network. The only things saved locally are your settings, the window position and today's keystroke count.
+PawType only reads *which* key or mouse button is down and where the cursor is. It never reads typed text or the clipboard, never stores key history, never touches the network. The AI-agent alerts listen on `127.0.0.1` only and read nothing but event names, session ids and tool names. The only things saved locally are your settings, the window position and today's keystroke count.
 
 ## Build from source
 

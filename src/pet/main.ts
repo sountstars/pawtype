@@ -6,6 +6,7 @@ import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from '@tau
 import { TrayIcon } from '@tauri-apps/api/tray'
 import { LogicalSize, PhysicalPosition, availableMonitors, getCurrentWindow, primaryMonitor, type Monitor } from '@tauri-apps/api/window'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
+import { AgentTracker, agentName, type AgentEvent } from '../agent'
 import { BREEDS, HATS } from '../breeds'
 import { Geo, STAGE, type Platform } from '../geo'
 import { CatModel, SHIFT } from '../model'
@@ -31,6 +32,9 @@ let lastShiftAt = performance.now()
 let nextBlink = performance.now() + 3000
 let nextIdleAt = performance.now() + 6000
 let countDay = today()
+const agents = new AgentTracker()
+/** 上一次为「等你确认」喵的时间:一直没人理的话隔一阵再提醒一次 */
+let lastWaitingAlert = -Infinity
 let savedCount = 0
 
 // ---------- 画面 ----------
@@ -106,6 +110,10 @@ async function applySettings(next: Settings, from: 'local' | 'remote') {
     if (next.clickThrough) model.say('穿透模式:要拖我或换班,点菜单栏 / 托盘里的猫头', 3500, performance.now())
   }
   if (!next.hideInFullscreen && hiddenForFullscreen) await setHiddenForFullscreen(false)
+  if (prev.agentAlerts && !next.agentAlerts) {
+    agents.clear()
+    model.setAgent(agents.summary(performance.now()), performance.now())
+  }
   saveSettings(next)
   pushSound()
   model.poke(performance.now() + 50)
@@ -285,9 +293,43 @@ async function listenInput() {
     if (platform === 'macos') model.say('听到啦,开工～', 2000, performance.now())
   })
   await listen('open-settings', () => openSettings())
+  await listen<AgentEvent>('agent', ({ payload }) => onAgentEvent(payload))
   await listen<Settings>(EVENTS.changed, ({ payload }) => applySettings({ ...settings, ...payload }, 'remote'))
   await listen<number>(EVENTS.pickBreed, ({ payload }) => pickBreed(payload))
   await listen(EVENTS.shiftNow, () => shiftNow())
+}
+
+// ---------- AI 编程助手 ----------
+
+/** 等确认一直没人理时,隔多久再提醒一次 */
+const WAITING_REMIND_MS = 60_000
+
+function meow() {
+  if (settings.agentSound && !hiddenForFullscreen) invoke('play_sound', { kind: 'meow' }).catch(() => {})
+}
+
+function alertWaiting(now: number) {
+  lastWaitingAlert = now
+  const a = model.agent
+  const detail = a.detail && !settings.privacy ? `:${a.detail}` : ''
+  model.say(`${agentName(a.source)} 在等你确认${detail}`, 4000, now)
+  meow()
+}
+
+function onAgentEvent(e: AgentEvent) {
+  if (!settings.agentAlerts) return
+  const now = performance.now()
+  const change = agents.update(e, now)
+  model.setAgent(agents.summary(now), now)
+  if (change === 'waiting') alertWaiting(now)
+  if (change === 'done') {
+    model.agentDone(now)
+    // 别的会话还在等你确认时,不用「干完啦」盖掉那条提醒
+    if (model.agent.state !== 'waiting') {
+      model.say(`${agentName(e.source)} 干完啦 ✓`, 2500, now)
+      meow()
+    }
+  }
 }
 
 // ---------- 菜单 ----------
@@ -319,6 +361,7 @@ async function buildMenu(): Promise<Menu> {
     await sep(),
     await check('暂停同步', settings.paused, () => update({ paused: !settings.paused })),
     await check('隐私模式', settings.privacy, () => update({ privacy: !settings.privacy })),
+    await check('AI 助手提醒', settings.agentAlerts, () => update({ agentAlerts: !settings.agentAlerts })),
     await check('键盘音效', settings.keySound, () => update({ keySound: !settings.keySound })),
     await check('鼠标音效', settings.mouseSound, () => update({ mouseSound: !settings.mouseSound })),
     await check('鼠标穿透(不挡点击)', settings.clickThrough, () => update({ clickThrough: !settings.clickThrough })),
@@ -366,6 +409,11 @@ async function tick() {
   if (now >= nextIdleAt) {
     if (!hiddenForFullscreen) model.idleAct(now)
     nextIdleAt = now + 5000 + Math.random() * 9000
+  }
+  // 助手的会话太久没消息就当它停了;一直等确认没人理,每分钟再喵一次
+  if (model.agent.state !== 'idle') {
+    model.setAgent(agents.summary(now), now)
+    if (model.agent.state === 'waiting' && now - lastWaitingAlert >= WAITING_REMIND_MS) alertWaiting(now)
   }
   const minutes = settings.autoShiftMinutes
   if (minutes > 0 && !model.shift && !settings.paused && !hiddenForFullscreen && now - lastShiftAt >= minutes * 60_000) {

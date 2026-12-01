@@ -26,6 +26,22 @@
 - **手柄**:插上 Xbox / PS / Switch Pro 手柄,按键猫也会拍,键名飘出来
 - **键帽刻字**:迷你键盘上印着字母;在 Windows 上修饰键显示 Ctrl / Win / Alt,在 mac 上显示 ⌃ ⌥ ⌘
 
+### 🤖 替你盯着 AI 助手
+用 Claude Code / Codex 写代码时,AI 跑长任务你去干别的,经常错过它在等你点「允许」。现在交给猫:
+
+- **AI 在干活**:你没在打字时,猫低头替它在键盘上噼里啪啦地敲,右上角显示「Claude 干活中」
+- **AI 等你确认**:猫抬头看着你、举起爪子招手,头旁边冒出红色感叹号,并喵一声;一直没人理,每分钟再提醒一次
+- **AI 干完了**:猫闭眼开心地蹦两下,喵一声,「Claude 干完啦 ✓」
+- 同时开好几个会话也行,有一个在等你就优先提醒那个
+
+| 干活中 | 等你确认 | 干完了 |
+| :---: | :---: | :---: |
+| <img src="docs/images/agent-working.png" width="240" /> | <img src="docs/images/agent-waiting.png" width="240" /> | <img src="docs/images/agent-done.png" width="240" /> |
+
+**怎么接入**:设置 → 🤖 AI 助手 →「一键接入」Claude Code。会在 `~/.claude/settings.json` 的 hooks 里加几条带 `X-PawType` 标记的 curl 命令,原有配置不动,改之前自动备份;「移除」只删这几条。Codex 只支持「干完了」,设置页里有一行配置可以复制进 `~/.codex/config.toml`。
+
+猫只在本机 `127.0.0.1:47823` 收「在干活 / 等确认(哪个工具)/ 干完了」这几种状态,对话内容、代码、命令原文一概不读;猫没开着时这些命令什么也不做,不会拖慢 AI。
+
 ### 😺 平时也在动
 - 没人打字时猫不会定住:会呼吸、摆尾巴、眨眼,隔一阵抖抖耳朵、东张西望、歪头、舔爪子、打哈欠
 - 键鼠 3 分钟没动静就打瞌睡,头一点一点地冒 z;一敲键盘立刻惊醒
@@ -122,6 +138,7 @@
 
 - 只读取「哪个键、哪个鼠标键被按下」和光标位置,用来驱动动画和音效
 - **不读取**输入法文字和剪贴板,**不保存**按键历史,**不联网**,**不上传**任何内容
+- AI 助手提醒只监听本机 `127.0.0.1`,只收事件名、会话 id 和工具名,不读对话和代码:见 [`src-tauri/src/agent.rs`](src-tauri/src/agent.rs)
 - 存在本机的只有:设置、窗口位置、今日敲击总数(一个数字)
 - 全屏检测只看前台窗口的大小和程序名,不读窗口内容
 - 代码完全开源,欢迎审查:按键处理在 [`src-tauri/src/input.rs`](src-tauri/src/input.rs)
@@ -158,6 +175,7 @@ npm run tauri build -- --target universal-apple-darwin     # mac 通用包(需 r
 ├── src/
 │   ├── scene.ts                   画猫、键盘、鼠标、换班动画(Canvas 2D,全部程序绘制)
 │   ├── model.ts                   猫的状态:按键、鼠标、眨眼、待机小动作、瞌睡、换班、气泡
+│   ├── agent.ts                   AI 助手多个会话的状态汇总(干活中 / 等确认 / 干完了)
 │   ├── breeds.ts                  6 只猫的配色、帽子
 │   ├── geo.ts                     场景坐标、迷你键盘布局、键名
 │   ├── settings.ts                设置的读写和默认值
@@ -165,7 +183,8 @@ npm run tauri build -- --target universal-apple-darwin     # mac 通用包(需 r
 │   └── settings/                  设置窗口
 ├── src-tauri/src/
 │   ├── input.rs                   全局键鼠 + 手柄监听(轮询,不读输入内容)
-│   ├── sound.rs                   键鼠音效 / 哈气声的实时合成与播放
+│   ├── agent.rs                   本机收 AI 助手 hook 事件;一键接入 / 移除 Claude Code
+│   ├── sound.rs                   键鼠音效 / 哈气声 / 喵声的实时合成与播放
 │   └── system.rs                  授权检查、全屏检测(mac / Windows 各一套)
 └── .github/workflows/             CI 检查、打 tag 自动发版
 ```

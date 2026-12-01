@@ -1,6 +1,7 @@
 import { breedAt, Hat, rgba, type Breed } from './breeds'
 import { Geo, KEY_CELLS, STAGE, midX, midY, projectX, rowScale, type KeyCell, type Point, type Rect } from './geo'
-import { BLINK_MS, CatModel, IDLE_MS, KEYCAP_MS, PRESS_MS, SHIFT, TYPING_HOLD_MS, WAKE_MS } from './model'
+import { agentName } from './agent'
+import { AGENT_DONE_MS, BLINK_MS, CatModel, IDLE_MS, KEYCAP_MS, PRESS_MS, SHIFT, TYPING_HOLD_MS, WAKE_MS } from './model'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -215,6 +216,7 @@ export function drawScene(ctx: Ctx, model: CatModel, now: number) {
     if (a.kind === 'front') withPose(ctx, a.pose, () => drawLegs(ctx, a.breed, a.pose))
   }
   drawShiftMarks(ctx, model, now)
+  drawAgentBadge(ctx, model, now)
   drawCounter(ctx, model)
   drawKeycaps(ctx, model, now)
   drawSnooze(ctx, model, now)
@@ -354,9 +356,59 @@ function toCatSpace(q: Point, p: Pose): Point {
   return { x: Geo.pivot.x + x * c - y * sn, y: Geo.pivot.y + x * sn + y * c }
 }
 
+/** 键盘上按一下的节奏:助手干活时猫替它敲,左右爪轮流 */
+const AGENT_BEAT_MS = 150
+
+/**
+ * AI 助手的状态叠加到坐姿上:
+ * 干活中 —— 你没在打字时,猫低头替它在键盘上噼里啪啦地敲;
+ * 等确认 —— 抬头看着你,举起右爪招手;
+ * 刚干完 —— 闭眼开心地蹦两下
+ */
+function agentPose(model: CatModel, p: Pose, now: number, onMouse: boolean) {
+  const typing = now - model.lastKeyAt < TYPING_HOLD_MS
+  if (model.agent.state === 'working' && !typing) {
+    const beat = Math.floor(now / AGENT_BEAT_MS)
+    const left = beat % 2 === 0 && !onMouse
+    const x = (now % AGENT_BEAT_MS) / AGENT_BEAT_MS
+    const down = x < 0.35 ? easeOut(x / 0.35) : 1 - easeIn((x - 0.35) / 0.65)
+    const rest = left ? Geo.leftRest : Geo.rightRest
+    // 每一下落在附近不同的键上
+    const jitter = (((beat * 2654435761) >>> 0) % 3 - 1) * 12
+    const lifted = { x: rest.x, y: rest.y - 18 }
+    const hit = { x: rest.x + jitter, y: Geo.keyboard.y + Geo.pawDepth }
+    const paw = lerp(lifted, hit, down)
+    if (left) p.leftPaw = paw
+    else p.rightPaw = paw
+    if (!onMouse) {
+      const other = left ? Geo.rightRest : Geo.leftRest
+      const otherPaw = { x: other.x, y: other.y - 18 }
+      if (left) p.rightPaw = otherPaw
+      else p.leftPaw = otherPaw
+      p.look = { x: 0, y: 0.75 }
+    }
+    p.headDy += down * 1.2
+  }
+  if (model.agent.state === 'waiting' && !typing) {
+    const wave = Math.sin(now / 130)
+    // 右爪举到脸旁边左右摆,像在招呼你
+    p.rightPaw = { x: 206 + wave * 8, y: 156 - Math.abs(wave) * 5 }
+    p.look = { x: 0, y: -0.15 }
+    p.headTilt = 0.08 + Math.sin(now / 420) * 0.03
+  }
+  const done = (now - model.agentDoneAt) / AGENT_DONE_MS
+  if (done >= 0 && done < 1) {
+    const hop = Math.abs(Math.sin(done * Math.PI * 2))
+    p.dy -= hop * 9
+    p.squash += (hop > 0.9 ? -0.4 : 0.3) * (1 - done)
+    p.eyeOpen = 0
+  }
+}
+
 /** 平时坐在键盘前的姿态:呼吸、打字、握鼠标、打瞌睡,以及没事时的小动作 */
 function workingPose(model: CatModel, now: number): Pose {
-  const asleep = model.paused || model.drowsy(now)
+  // 助手在干活 / 等确认时猫醒着帮忙盯,哪怕暂停了键鼠同步
+  const asleep = (model.paused || model.drowsy(now)) && model.agent.state === 'idle'
   const p = pose({ look: asleep ? { x: 0, y: 0 } : model.look })
   const blinking = now >= model.blinkAt && now - model.blinkAt < BLINK_MS
   p.eyeOpen = asleep || blinking ? 0 : 1
@@ -394,6 +446,8 @@ function workingPose(model: CatModel, now: number): Pose {
     p.leftPaw = lerp(p.leftPaw, toCatSpace(grip, p), onMouse)
     p.leftShoulder = lerp(Geo.leftShoulder, Geo.leftShoulderOnMouse, onMouse)
   }
+
+  agentPose(model, p, now, onMouse > 0)
 
   const idle = model.idle
   const u = idle ? (now - idle.start) / IDLE_MS[idle.kind] : -1
@@ -1316,9 +1370,52 @@ function drawKeycaps(ctx: Ctx, model: CatModel, now: number) {
   }
 }
 
+/** 右上角的小状态签:「Claude 干活中…」/「Claude 等你确认 · Bash」;等确认时脑袋旁边还有一个跳动的感叹号 */
+function drawAgentBadge(ctx: Ctx, model: CatModel, now: number) {
+  const a = model.agent
+  if (a.state === 'idle' || model.shift) return
+  // 气泡在说同一件事时先不画状态签,免得叠在一起
+  const b = model.bubble
+  const talking = b !== null && now >= b.start && now < b.until
+  const waiting = a.state === 'waiting'
+  const dots = '·'.repeat(1 + (Math.floor(now / 400) % 3))
+  const detail = waiting && a.detail && !model.privacy ? ` · ${a.detail}` : ''
+  const count = a.sessions > 1 ? ` ×${a.sessions}` : ''
+  const label = waiting ? `${agentName(a.source)} 等你确认${detail}${count}` : `${agentName(a.source)} 干活中${count} ${dots}`
+  if (!talking) drawAgentPill(ctx, label, waiting, now)
+  if (waiting) {
+    const pop = 1 + 0.15 * Math.sin(now / 160)
+    ctx.save()
+    ctx.translate(214, 70)
+    ctx.scale(pop, pop)
+    ctx.rotate(0.18)
+    text(ctx, '!', 0, 0, 30, rgba(0xe0574f), 800)
+    ctx.restore()
+  }
+}
+
+function drawAgentPill(ctx: Ctx, label: string, waiting: boolean, now: number) {
+  ctx.save()
+  ctx.font = `600 10px ${FONT}`
+  const w = Math.min(ctx.measureText(label).width + 26, STAGE.w - 16)
+  const box = { x: STAGE.w - 8 - w, y: 8, w, h: 20 }
+  roundRect(ctx, box, 10)
+  fill(ctx, waiting ? rgba(0xe0574f) : 'rgba(58,46,40,0.78)')
+  ellipse(ctx, box.x + 7, box.y + 7, 6, 6)
+  fill(ctx, waiting ? '#fff' : rgba(0x7cd992, 0.6 + 0.4 * Math.abs(Math.sin(now / 300))))
+  ctx.beginPath()
+  ctx.rect(box.x, box.y, box.w - 6, box.h)
+  ctx.clip()
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = '#fff'
+  ctx.fillText(label, box.x + 16, box.y + box.h / 2 + 0.5)
+  ctx.restore()
+}
+
 /** 睡着时(暂停同步,或键鼠太久没动静)头顶飘 z */
 function drawSnooze(ctx: Ctx, model: CatModel, now: number) {
-  if (model.shift || !(model.paused || model.drowsy(now))) return
+  if (model.shift || model.agent.state !== 'idle' || !(model.paused || model.drowsy(now))) return
   const cycle = 2600
   ;[10, 13, 16].forEach((size, i) => {
     const u = ((now + i * (cycle / 3)) % cycle) / cycle

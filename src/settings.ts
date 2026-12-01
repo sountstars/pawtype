@@ -21,6 +21,10 @@ export interface Settings {
   mouseVolume: number
   mouseTimbre: number
   hideInFullscreen: boolean
+  /** AI 编程助手提醒:Claude Code / Codex 干活时猫帮着敲,等确认时招手,干完了蹦一下 */
+  agentAlerts: boolean
+  /** 等确认 / 干完时喵一声 */
+  agentSound: boolean
   /** 鼠标穿透只在本次运行有效:不存盘,重启后恢复可点,免得找不回猫 */
   clickThrough: boolean
 }
@@ -45,6 +49,8 @@ export const DEFAULTS: Settings = {
   mouseVolume: 0.5,
   mouseTimbre: 0,
   hideInFullscreen: true,
+  agentAlerts: true,
+  agentSound: true,
   clickThrough: false,
 }
 
@@ -113,6 +119,8 @@ export function loadSettings(): Settings {
     mouseVolume: num(raw.mouseVolume, d.mouseVolume, 0, 1),
     mouseTimbre: Math.round(num(raw.mouseTimbre, d.mouseTimbre, 0, MOUSE_TIMBRES.length - 1)),
     hideInFullscreen: bool(raw.hideInFullscreen, d.hideInFullscreen),
+    agentAlerts: bool(raw.agentAlerts, d.agentAlerts),
+    agentSound: bool(raw.agentSound, d.agentSound),
     clickThrough: false,
   }
 }

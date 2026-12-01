@@ -1,4 +1,4 @@
-//! 合成的键鼠音效和换班对峙时的哈气声。全部用公式现算,不带任何音频素材。
+//! 合成的键鼠音效、换班对峙时的哈气声和 AI 助手提醒的喵声。全部用公式现算,不带任何音频素材。
 //! 声音设备只在专用线程里打开和使用(mac 的音频流不能跨线程),其它线程通过通道发指令。
 
 use std::f32::consts::PI;
@@ -21,6 +21,8 @@ pub enum SoundKind {
     KeyUp,
     MouseDown,
     Voice,
+    /// AI 助手等你确认 / 干完活时的一声喵
+    Meow,
     PreviewKey,
     PreviewMouse,
 }
@@ -122,6 +124,7 @@ pub fn set_sound_config(state: tauri::State<'_, SoundPlayer>, config: SoundConfi
 pub fn play_sound(state: tauri::State<'_, SoundPlayer>, kind: String) {
     let kind = match kind.as_str() {
         "voice" => SoundKind::Voice,
+        "meow" => SoundKind::Meow,
         "preview-key" => SoundKind::PreviewKey,
         "preview-mouse" => SoundKind::PreviewMouse,
         "key" => SoundKind::KeyDown,
@@ -137,6 +140,7 @@ struct Bank {
     key_up: Vec<Vec<SamplesBuffer>>,
     mouse: Vec<SamplesBuffer>,
     hiss: SamplesBuffer,
+    meow: SamplesBuffer,
 }
 
 impl Bank {
@@ -154,6 +158,7 @@ impl Bank {
                 .collect(),
             mouse: vec![mouse_crisp(), mouse_heavy()],
             hiss: hiss(),
+            meow: meow(),
         }
     }
 
@@ -172,6 +177,7 @@ impl Bank {
             SoundKind::KeyUp if cfg.key_enabled => Some((any(&self.key_up[t]), cfg.key_volume)),
             SoundKind::MouseDown if cfg.mouse_enabled => Some((self.mouse[cfg.mouse_timbre.min(1)].clone(), cfg.mouse_volume)),
             SoundKind::Voice if cfg.voice_enabled => Some((self.hiss.clone(), 0.8)),
+            SoundKind::Meow => Some((self.meow.clone(), 0.55)),
             _ => None,
         }
     }
@@ -283,5 +289,22 @@ fn hiss() -> SamplesBuffer {
         previous = n;
         let growl = (2.0 * PI * 92.0 * t + 2.5 * sine(7.0, t)).sin() * (0.55 + 0.45 * sine(23.0, t));
         (high * 0.42 + growl * 0.22) * env
+    })
+}
+
+/// 一声「喵——」:音高先升后落,带两个泛音和一点颤音,开头柔和、结尾慢慢收
+fn meow() -> SamplesBuffer {
+    let length = 0.62;
+    let mut phase = 0.0f32;
+    render(length, 7, move |t, _noise| {
+        let u = t / length;
+        let pitch = 520.0 + 360.0 * (PI * u.min(1.0)).sin().powf(0.8) - 120.0 * u + 6.0 * sine(6.5, t);
+        phase += 2.0 * PI * pitch / RATE as f32;
+        let attack = (t / 0.05).min(1.0);
+        let release = ((length - t) / 0.18).clamp(0.0, 1.0);
+        // 嘴从闭到张再闭:高次泛音跟着先多后少,听起来像「咪-嗷」
+        let open = (PI * u).sin();
+        let voice = phase.sin() + 0.45 * open * (2.0 * phase).sin() + 0.2 * open * (3.0 * phase).sin();
+        voice * attack * release * 0.42
     })
 }

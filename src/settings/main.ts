@@ -112,6 +112,8 @@ $('#preview-key').addEventListener('click', () => invoke('play_sound', { kind: '
 $('#preview-mouse').addEventListener('click', () => invoke('play_sound', { kind: 'preview-mouse' }).catch(() => {}))
 
 toggle('hide-fullscreen', 'hideInFullscreen')
+toggle('agent-alerts', 'agentAlerts')
+toggle('agent-sound', 'agentSound')
 toggle('click-through', 'clickThrough')
 
 const autostart = $<HTMLInputElement>('#autostart')
@@ -141,12 +143,62 @@ async function refreshPermission() {
 }
 $('#permission-open').addEventListener('click', () => invoke('open_input_settings').catch(() => {}))
 
+// ---------- AI 编程助手 ----------
+
+interface HookStatus {
+  listening: boolean
+  port: number
+  claudeInstalled: boolean
+  claudeSettings: string
+  codexNotify: string
+}
+
+async function refreshAgent() {
+  const s = await invoke<HookStatus>('agent_hook_status').catch(() => null)
+  if (!s) return
+  $('#agent-listening').textContent = s.listening ? '' : `⚠️ 本机端口 ${s.port} 被别的程序占用了,收不到助手的状态。关掉占用它的程序后重开 PawType。`
+  $('#agent-claude-state').textContent = s.claudeInstalled ? '✅ 已接入' : '还没接入'
+  $<HTMLButtonElement>('#agent-install').textContent = s.claudeInstalled ? '重新接入' : '一键接入'
+  $<HTMLButtonElement>('#agent-uninstall').disabled = !s.claudeInstalled
+  $('#agent-claude-path').textContent = s.claudeSettings || '~/.claude/settings.json'
+  $('#agent-codex').textContent = s.codexNotify
+}
+
+async function runHook(command: 'agent_hook_install' | 'agent_hook_uninstall') {
+  const error = $('#agent-error')
+  error.textContent = ''
+  try {
+    await invoke(command)
+  } catch (e) {
+    error.textContent = `没改成:${String(e)}`
+  }
+  await refreshAgent()
+}
+$('#agent-install').addEventListener('click', () => runHook('agent_hook_install'))
+$('#agent-uninstall').addEventListener('click', () => runHook('agent_hook_uninstall'))
+$('#agent-codex-copy').addEventListener('click', async () => {
+  const button = $<HTMLButtonElement>('#agent-codex-copy')
+  try {
+    await navigator.clipboard.writeText($('#agent-codex').textContent ?? '')
+    button.textContent = '已复制'
+  } catch {
+    // 剪贴板不可用时把文字选中,方便手动复制
+    const range = document.createRange()
+    range.selectNodeContents($('#agent-codex'))
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+    button.textContent = '已选中,按 ⌘C / Ctrl+C'
+  }
+  setTimeout(() => (button.textContent = '复制'), 2000)
+})
+
 function refresh() {
   binders.forEach((b) => b())
   $<HTMLInputElement>('#standoff-voice').disabled = !settings.shiftAnimation
   for (const [toggleId, ids] of [
     ['key-sound', ['key-timbre', 'key-volume', 'preview-key']],
     ['mouse-sound', ['mouse-timbre', 'mouse-volume', 'preview-mouse']],
+    ['agent-alerts', ['agent-sound']],
   ] as const) {
     const on = $<HTMLInputElement>(`#${toggleId}`).checked
     ids.forEach((id) => ($<HTMLInputElement>(`#${id}`).disabled = !on))
@@ -163,4 +215,5 @@ listen<{ settings: Settings; count: number }>(EVENTS.sync, ({ payload }) => {
 
 refresh()
 refreshPermission()
+refreshAgent()
 setInterval(refreshPermission, 2000)

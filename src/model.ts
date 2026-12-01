@@ -1,3 +1,4 @@
+import type { AgentSummary } from './agent'
 import { breedAt, BREEDS, Hat, type Breed } from './breeds'
 import { Geo, keyLabel, midX, midY, projectX, rectForKey, type Platform, type Point, type Rect } from './geo'
 
@@ -56,6 +57,8 @@ export const QUIET_MS = 3000
 /** 键鼠安静多久之后打瞌睡 */
 export const DROWSY_MS = 180_000
 export const WAKE_MS = 320
+/** AI 助手干完活时开心蹦两下的时长 */
+export const AGENT_DONE_MS = 900
 
 /**
  * 猫的全部状态。画面每帧直接读这些值;activeUntil 之前全速刷新,之后降到待机帧率。
@@ -101,6 +104,10 @@ export class CatModel {
   /** 从瞌睡里被吵醒的时刻 */
   wokeAt = -Infinity
   idle: Idle | null = null
+  /** AI 编程助手的整体状态,由猫窗口汇总多个会话后写进来 */
+  agent: AgentSummary = { state: 'idle', source: null, detail: '', sessions: 0 }
+  /** 助手干完活的那一刻:开心蹦两下 */
+  agentDoneAt = -Infinity
 
   blinkAt = -Infinity
   keycaps: Keycap[] = []
@@ -119,7 +126,8 @@ export class CatModel {
   }
 
   animating(now: number): boolean {
-    return now <= this.activeUntil
+    // 助手在干活 / 等确认时猫一直有动作(替它敲键盘、招手),全速刷新
+    return now <= this.activeUntil || this.agent.state !== 'idle'
   }
 
   poke(until: number) {
@@ -223,7 +231,7 @@ export class CatModel {
 
   /** 键鼠安静时随机来一个小动作;正忙、睡着、换班时不做。random 留给测试注入 */
   idleAct(now: number, random: () => number = Math.random): IdleKind | null {
-    if (!this.idleMotion || this.paused || this.shift || this.drowsy(now) || now - this.lastInputAt < QUIET_MS) return null
+    if (!this.idleMotion || this.paused || this.shift || this.agent.state !== 'idle' || this.drowsy(now) || now - this.lastInputAt < QUIET_MS) return null
     if (this.idle && now - this.idle.start < IDLE_MS[this.idle.kind]) return null
     const total = IDLE_WEIGHTS.reduce((sum, [, w]) => sum + w, 0)
     let pick = random() * total
@@ -236,6 +244,23 @@ export class CatModel {
     this.idle = { kind, start: now, dir: random() < 0.5 ? -1 : 1 }
     this.poke(now + IDLE_MS[kind] + 50)
     return kind
+  }
+
+  /** AI 助手的状态变了:有动静就算醒着(不打瞌睡),并打断手上的小动作 */
+  setAgent(summary: AgentSummary, now: number) {
+    this.agent = summary
+    if (summary.state !== 'idle') {
+      this.lastInputAt = now
+      this.idle = null
+    }
+    this.poke(now + 50)
+  }
+
+  agentDone(now: number) {
+    this.agentDoneAt = now
+    this.lastInputAt = now
+    this.idle = null
+    this.poke(now + AGENT_DONE_MS + 50)
   }
 
   say(text: string, ms: number, now: number, delay = 0) {

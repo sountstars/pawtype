@@ -1,8 +1,9 @@
+mod agent;
 mod input;
 mod sound;
 mod system;
 
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 pub fn run() {
     tauri::Builder::default()
@@ -22,12 +23,17 @@ pub fn run() {
             system::open_input_settings,
             system::fullscreen_media_active,
             system::platform_name,
+            agent::agent_hook_status,
+            agent::agent_hook_install,
+            agent::agent_hook_uninstall,
         ])
         .setup(|app| {
             // mac:不在程序坞显示图标,只留菜单栏的猫头
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             input::start(app.handle().clone());
+            // AI 编程助手的状态:hook 把事件发到本机端口,转给猫
+            app.manage(agent::start(app.handle().clone()));
             Ok(())
         })
         .run(tauri::generate_context!())

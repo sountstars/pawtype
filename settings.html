@@ -11,6 +11,7 @@
     <nav class="tabs">
       <button class="active" data-page="appearance">🐾 外观</button>
       <button data-page="sync">⌨️ 键鼠同步</button>
+      <button data-page="agent">🤖 AI 助手</button>
       <button data-page="general">⚙️ 通用</button>
       <button data-page="about">ℹ️ 关于</button>
     </nav>
@@ -63,6 +64,26 @@
         </div>
       </section>
 
+      <section class="page" id="agent" hidden>
+        <h2>AI 编程助手提醒</h2>
+        <label class="row"><span>开启(Claude Code / Codex 干活时猫帮着敲,等你确认时招手,干完了蹦一下)</span><input type="checkbox" id="agent-alerts" /></label>
+        <label class="row"><span>等你确认、干完活时喵一声</span><input type="checkbox" id="agent-sound" /></label>
+        <p class="hint" id="agent-listening"></p>
+
+        <h2>Claude Code</h2>
+        <div class="row"><span id="agent-claude-state"></span><button id="agent-install" type="button">一键接入</button><button id="agent-uninstall" type="button">移除</button></div>
+        <p class="hint">接入会在 <code id="agent-claude-path"></code> 的 hooks 里加几条带「X-PawType」标记的命令,原有配置一条不动;改之前先在同目录留一份 <code>settings.json.pawtype-backup</code>。「移除」只删带标记的那几条。新开的 Claude Code 会话生效。</p>
+        <p class="hint" id="agent-error"></p>
+
+        <h2>Codex</h2>
+        <p class="hint">Codex 只支持「这一轮做完了」的提醒。把下面这一行加到 <code>~/.codex/config.toml</code> 的最外层(如果已经有 notify 这一行,说明你在用别的通知工具,就先别加):</p>
+        <pre class="code" id="agent-codex"></pre>
+        <div class="row"><span class="hint">复制后粘贴进去,重开 Codex 生效</span><button id="agent-codex-copy" type="button">复制</button></div>
+
+        <h2>说明</h2>
+        <p class="hint">猫只在本机 127.0.0.1 上收这几种状态:在干活、等你确认(以及是哪个工具)、干完了。对话内容、代码、命令原文一概不读,也不联网。猫没开着时,这些命令什么也不做,不会拖慢助手。</p>
+      </section>
+
       <section class="page" id="general" hidden>
         <h2>通用</h2>
         <label class="row"><span>开机自启</span><input type="checkbox" id="autostart" /></label>
@@ -88,7 +109,7 @@
           </div>
         </div>
         <h2>隐私说明</h2>
-        <p>只用本机的键鼠事件驱动动画和音效:不读取输入法文字和剪贴板,不保存按键历史,不联网,不上传任何内容。</p>
+        <p>只用本机的键鼠事件驱动动画和音效:不读取输入法文字和剪贴板,不保存按键历史,不联网,不上传任何内容。AI 助手提醒只在本机 127.0.0.1 收「在干活 / 等确认 / 干完了」这几种状态。</p>
         <p class="hint">唯一会存下来的是今日敲击总数(一个数字)、窗口位置和你的设置。</p>
         <h2>灵感</h2>
         <p class="hint">Clack Clack(灵感来自 @米粒)、BongoCat、Steam 版 Bongo Cat。猫和音效全部由程序绘制 / 合成,不含第三方素材。</p>

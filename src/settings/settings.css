@@ -43,3 +43,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .about { display: flex; gap: 16px; align-items: center; margin-top: 16px; }
 .about canvas { width: 90px; height: 84px; }
 #permission[hidden] { display: none; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; word-break: break-all; }
+.code { margin: 6px 0; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; font: 11.5px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; user-select: text; }
+#agent-error { color: #d0473f; }
+#agent-error:empty, #agent-listening:empty { display: none; }
