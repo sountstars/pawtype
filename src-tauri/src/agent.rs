@@ -226,7 +226,7 @@ fn claude_settings_path() -> Option<PathBuf> {
 /// 最多等 2 秒,失败也返回成功,猫没开时不拖慢、不打断助手
 fn hook_command(source: &str) -> String {
     format!(
-        "curl -s -o /dev/null -m 2 -H '{MARKER}: {source}' -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:{PORT}/hook || true"
+        "curl -s --noproxy '*' -o /dev/null -m 2 -H '{MARKER}: {source}' -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:{PORT}/hook || true"
     )
 }
 
@@ -327,7 +327,7 @@ fn uninstall_at(path: &Path) -> Result<(), String> {
 /// 填进 ~/.codex/config.toml 的一行。Codex 会把事件 JSON 追加成最后一个参数,正好接在 --data-binary 后面
 fn codex_notify_line() -> String {
     format!(
-        "notify = [\"curl\", \"-s\", \"-o\", \"/dev/null\", \"-m\", \"2\", \"-H\", \"{MARKER}: codex\", \"-H\", \"Content-Type: application/json\", \"http://127.0.0.1:{PORT}/hook\", \"--data-binary\"]"
+        "notify = [\"curl\", \"-s\", \"--noproxy\", \"*\", \"-o\", \"/dev/null\", \"-m\", \"2\", \"-H\", \"{MARKER}: codex\", \"-H\", \"Content-Type: application/json\", \"http://127.0.0.1:{PORT}/hook\", \"--data-binary\"]"
     )
 }
 
